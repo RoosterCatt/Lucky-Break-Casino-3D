@@ -4,9 +4,17 @@
 param([Parameter(Mandatory)][string]$Version, [switch]$Linux)
 $ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; $from = if ($Linux) { "$root\artifacts\linux" } else { "$root\play" }; $name = "LuckyBreakCasino3D-$Version-$(if ($Linux) { 'linux.tar.gz' } else { 'windows.zip' })"
 $to = "$root\artifacts\dist"; New-Item -ItemType Directory -Force $to | Out-Null
+# the notes that go into the download: how to start, credits, licences
+$extra = "$to\extra-$(if ($Linux) { 'linux' } else { 'windows' })"; New-Item -ItemType Directory -Force "$extra\licences" | Out-Null; $u = "$root\unity\Assets"
+$text = [IO.File]::ReadAllText("$root\CREDITS.md").Replace('assets/audio/SOURCES.md', 'licences/sounds.md').Replace('unity/Assets/Resources/fonts/', 'licences/').Replace('unity/Assets/TextMesh%20Pro/Fonts/LiberationSans%20-%20OFL.txt', 'licences/LiberationSans-OFL.txt').Replace('unity/Assets/TextMesh%20Pro/Sprites/EmojiOne%20Attribution.txt', 'licences/EmojiOne-Attribution.txt')
+[IO.File]::WriteAllText("$extra\CREDITS.md", $text); Copy-Item "$root\assets\audio\SOURCES.md" "$extra\licences\sounds.md" -Force; Copy-Item "$u\Resources\fonts\Lato-OFL.txt", "$u\Resources\fonts\DejaVu-LICENSE.txt" "$extra\licences" -Force
+Copy-Item "$u\TextMesh Pro\Fonts\LiberationSans - OFL.txt" "$extra\licences\LiberationSans-OFL.txt" -Force; Copy-Item "$u\TextMesh Pro\Sprites\EmojiOne Attribution.txt" "$extra\licences\EmojiOne-Attribution.txt" -Force
+$start = if ($Linux) { "Start (64 bit, glibc 2.35 or newer: Ubuntu 22.04, Mint 21, Debian 12 and later), in a terminal in this folder:`n    ./LuckyBreakCasino3D.x86_64`nIf it does not start or looks wrong, try:`n    ./LuckyBreakCasino3D.x86_64 -force-glcore" } else { "Start: LuckyBreakCasino3D.exe`nUnpack the whole zip first. Windows may warn about an unknown program: More info, then Run anyway." }
+$note = "Lucky Break Casino 3D, version $Version`nPlay money only.`n`n$start`n`nYour saved games are in the folder Saves beside the program. For a new version, copy that folder over.`nPlaying with friends: local network or a tool like Hamachi. Everybody needs version $Version; Windows and Linux play together.`n`nhttps://github.com/RoosterCatt/Lucky-Break-Casino-3D`n"
+[IO.File]::WriteAllText("$extra\README.txt", $(if ($Linux) { $note } else { $note.Replace("`n", "`r`n") }))
 $code = @'
 import io, os, re, sys, tarfile, zipfile
-src, out, credits, fonts = sys.argv[1:5]; top = 'LuckyBreakCasino3D'; n = 0; size = 0 # fonts: the folder with their licences
+src, out, extra = sys.argv[1:4]; top = 'LuckyBreakCasino3D'; n = 0; size = 0
 def files():
     for r, d, fs in os.walk(src):
         rel = os.path.relpath(r, src).replace(os.sep, '/')
@@ -14,7 +22,8 @@ def files():
         for f in fs:
             if rel == '.' and f == 'classic.txt': continue
             yield os.path.join(r, f), (f if rel == '.' else rel + '/' + f)
-    yield credits, 'CREDITS.md'; yield fonts + '/Lato-OFL.txt', 'licences/Lato-OFL.txt'; yield fonts + '/DejaVu-LICENSE.txt', 'licences/DejaVu-LICENSE.txt'
+    for r, d, fs in os.walk(extra):
+        for f in fs: yield os.path.join(r, f), os.path.relpath(os.path.join(r, f), extra).replace(os.sep, '/')
 def clean(p): # the compiler writes the folder of this PC into the program file; same length, so nothing moves
     b = open(p, 'rb').read(); return re.sub(rb'[A-Za-z]:\\[^\0]{1,300}\\(Assembly-CSharp\.pdb)', lambda m: m.group(1).ljust(len(m.group(0)), b'\0'), b)
 if out.endswith('.zip'):
@@ -30,5 +39,5 @@ else:
             n += 1; size += os.path.getsize(p)
 os.replace(out + '.part', out); print(f'{os.path.basename(out)}: {n} files, {size / 1048576:.0f} MB, packed {os.path.getsize(out) / 1048576:.0f} MB')
 '@
-$code | python - $from "$to\$name" "$root\CREDITS.md" "$root\unity\Assets\Resources\fonts"
+$code | python - $from "$to\$name" $extra
 if ($LASTEXITCODE -ne 0) { throw 'packing failed' }

@@ -19,4 +19,4 @@ Made with the Blender add-on MPFB and CC0 clothes, hair and skins of the MakeHum
 - DejaVu Sans and DejaVu Serif, by the DejaVu team, made from Bitstream Vera, see [DejaVu-LICENSE.txt](unity/Assets/Resources/fonts/DejaVu-LICENSE.txt)
 
 ## Engine
-Made with Unity 6.3. TextMesh Pro's sample files are from Unity Technologies.
+Made with Unity 6.3. TextMesh Pro brings the font Liberation Sans ([licence](unity/Assets/TextMesh%20Pro/Fonts/LiberationSans%20-%20OFL.txt)) and pictures by EmojiOne ([attribution](unity/Assets/TextMesh%20Pro/Sprites/EmojiOne%20Attribution.txt)).
