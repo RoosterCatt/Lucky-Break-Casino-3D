@@ -73,6 +73,10 @@ function Start-Heavy([string]$file, [string[]]$arguments, [double]$minutes, [swi
             $s = Get-HeavyStats; $least.Ram = [Math]::Min($least.Ram, $s.Ram); $least.Commit = [Math]::Min($least.Commit, $s.Commit); $least.Gpu = [Math]::Min($least.Gpu, $s.Gpu); $least.Hot = [Math]::Max($least.Hot, $s.Hot)
             # other programs may grow while ours runs: give way before the computer runs out of memory (three looks in a row); the second program gives way much earlier
             if ($s.Ram -lt 0.8 -or $s.Commit -lt 2 -or $s.Hot -ge 88 -or $beside -and ($s.Ram -lt 1.8 -or $s.Commit -lt 3 -or $s.Gpu -lt 0.8 -or $s.Hot -ge 83)) { $low++ } else { $low = 0 }
+            # a program that runs away fills the memory within seconds: one look is enough then (floors:limits, 2026-12-28, 5.7 to 0.1 GB)
+            $own = 0; foreach ($q in @($p) + $more) { try { $q.Refresh(); $own = [Math]::Max($own, $q.PrivateMemorySize64 / 1GB) } catch { } }
+            if ($s.Ram -lt 0.5 -or $s.Commit -lt 1.2) { $low = 3 }
+            if ($own -gt 7 -and $p.ProcessName -like 'LuckyBreak*') { $stop = 'STOPPED: RUNAWAY, one copy of the game took {0:n1} GB (normal is under 4). Do not put it in again before the cause is found' -f $own; $code = 126; break }
             if ($low -ge 3) { $stop = 'STOPPED: the computer was running out of memory' + $(if ($s.Hot -ge 83) { ' or the graphics card was too hot' }) + $(if ($beside) { ' (second program, put it in again)' }); $code = 125; break }
             if ($beside -and (Get-HeavyUser)) { $stop = 'STOPPED: the user opened a game (second program, put it in again)'; $code = 125; break }
         }
