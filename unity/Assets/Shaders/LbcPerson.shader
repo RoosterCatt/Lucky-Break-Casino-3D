@@ -38,6 +38,8 @@ Shader "LBC/Person"
 
             HLSLPROGRAM
             #pragma target 4.5
+            // the room lights; OpenGL (Linux) has them only when asked
+            #pragma require cubearray
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS

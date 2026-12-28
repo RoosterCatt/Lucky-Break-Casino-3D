@@ -73,8 +73,11 @@ public static class ProjectSetup
         string[] args = System.Environment.GetCommandLineArgs(); int k = System.Array.IndexOf(args, "-out");
         string dir = k >= 0 ? args[k + 1] : Path.GetFullPath("../play"); Directory.CreateDirectory(dir);
         bool linux = EditorUserBuildSettings.activeBuildTarget == BuildTarget.StandaloneLinux64;
+        if (linux) { PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLCore }); } // by itself Unity would take OpenGL first
+        else if (System.Array.IndexOf(args, "-asLinux") >= 0) { PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Vulkan, GraphicsDeviceType.OpenGLCore }); } // a Windows test build that draws the way Linux does
+        else PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, true);
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = Path.Combine(dir, linux ? "LuckyBreakCasino3D.x86_64" : "LuckyBreakCasino3D.exe"), target = linux ? BuildTarget.StandaloneLinux64 : BuildTarget.StandaloneWindows64, options = BuildOptions.None });
         Debug.Log($"BUILD {report.summary.result}: {report.summary.totalSize / 1048576} MB, {report.summary.totalTime.TotalSeconds:0} s, {report.summary.totalErrors} errors, to {dir}");
-        if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(3);
+        if (report.summary.result != BuildResult.Succeeded || report.summary.totalErrors > 0) EditorApplication.Exit(3); // a shader error still counts as "succeeded" for Unity
     }
 }

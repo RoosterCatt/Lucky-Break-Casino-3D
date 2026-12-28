@@ -12,7 +12,7 @@
 # -Plots   build only these plots (kinds or ids, comma separated): starts much faster
 param([Parameter(Mandatory)][string]$Me, [string]$Shots = '', [string]$Soak = '', [switch]$Smoke, [string]$Robot = '', [string]$Only = '', [string]$Plots = '', [string]$World = '', [int]$W = 1920, [int]$H = 810, [int]$Seed = 7, [string]$Net = '', [string]$Scripts = '', [double]$Minutes = 5)
 $ErrorActionPreference = 'Stop'; if (@($Shots, $Soak, $Robot | Where-Object { $_ }).Count -gt 1) { throw 'One of -Shots, -Soak, -Robot at a time' }
-$root = Split-Path $PSScriptRoot; $base = "$root\artifacts\base"; $mine = "$root\artifacts\quick\$Me"; $game = "$mine\game"
+$root = Split-Path $PSScriptRoot; $base = $(if ($env:LBC_BASE) { $env:LBC_BASE } else { "$root\artifacts\base" }); $mine = "$root\artifacts\quick\$Me"; $game = "$mine\game"
 $ready = Test-Path "$base\LuckyBreakCasino3D.exe"; if (-not $ready) { $base = "$root\artifacts\refs"; if ($Shots -or $Soak -or $Smoke -or $Robot) { "No base build yet, compiling only. Try again in a few minutes." } }
 $proj = "$mine\src"; New-Item -ItemType Directory -Force $proj | Out-Null
 $text = [IO.File]::ReadAllText("$root\tools\quick\Assembly-CSharp.csproj").Replace('$(MSBuildThisFileDirectory)..\..\', "$root\")

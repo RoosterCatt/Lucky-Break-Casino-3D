@@ -19,7 +19,7 @@ function Get-HeavyFirst { # the oldest ticket whose program still lives
 }
 function Get-HeavyUser {
     if (Get-Process LuckyBreakCasino3D -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Casino3D\play\*' }) { return 'the user is playing' }
-    if (Get-Process 'WizardsDuel 3D test' -ErrorAction SilentlyContinue) { return 'the user is playing WizardsDuel' } # agreed in the Active Chat, 2026-12-25
+    if (Get-Process 'WizardsDuel 3D test', 'WizardsDuel-*', 'WizardsDuel' -ErrorAction SilentlyContinue) { return 'the user is playing WizardsDuel' } # agreed in the Active Chat, 2026-12-25
     return ''
 }
 function Get-HeavyStats { # GB free: memory, memory with page file, graphics card; degrees of the graphics card
@@ -42,12 +42,12 @@ function Wait-Heavy([Threading.Mutex[]]$locks, [int]$ms) { # number of the lock 
 function Start-Heavy([string]$file, [string[]]$arguments, [double]$minutes, [switch]$Alone) {
     $want = "$(Split-Path $PSScriptRoot)\artifacts\watch\wanted.txt"; while ((Test-Path $want) -and ((Get-Date) - (Get-Item $want).LastWriteTime).TotalMinutes -lt 2) { Start-Sleep 3 } # the user watches or waits to watch (tools\watch.ps1): new tests stand back
     $one = New-Object Threading.Mutex($false, $script:HeavyLock); $two = New-Object Threading.Mutex($false, "$($script:HeavyLock)-2"); $gate = New-Object Threading.Mutex($false, "$($script:HeavyLock)-start")
-    $mine = @(); $gated = $false; $more = @(); $beside = $false; $big = $Alone -or $file -match '(?i)(^|[\\/])(unity|blender)\.exe$'; $copies = [Math]::Max(1, @($arguments).Count); $until = [DateTime]::Now.AddHours(4)
-    [void][IO.Directory]::CreateDirectory($script:HeavyQueue); $ticket = '{0:D19}-{1}.txt' -f [DateTime]::UtcNow.Ticks, $PID; $card = [ordered]@{ program = [IO.Path]::GetFileName($file); copies = $copies; minutes = $minutes; alone = [bool]$big; what = $(if ($HeavyWhat) { $HeavyWhat } elseif ($env:LBC_HEAVY_WHAT) { $env:LBC_HEAVY_WHAT } elseif ("$arguments" -match '([^\\/"'']+\.(py|ps1|sh|cmd|dll|slnx|csproj))\b') { $Matches[1] } else { '' }); session = "$env:CLAUDE_CODE_SESSION_ID" }; $running = "$($script:HeavyQueue)\running"
+    $mine = @(); $gated = $false; $more = @(); $beside = $false; $big = $Alone -or $file -match '(?i)(^|[\\/])(unity|blender)\.exe$'; $copies = [Math]::Max(1, @($arguments).Count); $until = [DateTime]::Now.AddHours(12)
+    [void][IO.Directory]::CreateDirectory($script:HeavyQueue); $ticket = '{0:D19}-{1}.txt' -f $(if ($env:LBC_HEAVY_PLACE) { [long]$env:LBC_HEAVY_PLACE } else { [DateTime]::UtcNow.Ticks }), $PID; <# LBC_HEAVY_PLACE: a job that has to be repeated keeps the place it had, only when nobody in the line minds #> $card = [ordered]@{ program = [IO.Path]::GetFileName($file); copies = $copies; minutes = $minutes; alone = [bool]$big; what = $(if ($HeavyWhat) { $HeavyWhat } elseif ($env:LBC_HEAVY_WHAT) { $env:LBC_HEAVY_WHAT } elseif ("$arguments" -match '([^\\/"'']+\.(py|ps1|sh|cmd|dll|slnx|csproj))\b') { $Matches[1] } else { '' }); session = "$env:CLAUDE_CODE_SESSION_ID" }; $running = "$($script:HeavyQueue)\running"
     [IO.File]::WriteAllText("$($script:HeavyQueue)\$ticket", ($card | ConvertTo-Json -Compress))
     try {
         while ($true) { # the oldest living ticket is next; then a place, then room in it. Whoever finds no room beside another program gives the place back, but stays first in line
-            if ([DateTime]::Now -gt $until) { throw 'waited 4 hours for the other heavy programs' }
+            if ([DateTime]::Now -gt $until) { throw 'waited 12 hours for the other heavy programs' }
             if ((Get-HeavyFirst) -ne $ticket) { Start-Sleep 3; continue }
             if ($big) { $mine = @(); foreach ($m in $one, $two) { if ((Wait-Heavy @($m) 0) -ge 0) { $mine += $m } }; $beside = $false; if ($mine.Count -lt 2) { foreach ($m in $mine) { $m.ReleaseMutex() }; $mine = @(); Start-Sleep 3; continue } }
             else {

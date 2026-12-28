@@ -98,7 +98,7 @@ namespace Lbc
         /// <summary>The pointer of Windows: it is put away while the mouse turns the head at a table, and lies at the old place afterwards.</summary>
         [StructLayout(LayoutKind.Sequential)] public struct Spot { public int X, Y; } [DllImport("user32")] private static extern bool GetCursorPos(out Spot at); [DllImport("user32")] private static extern bool SetCursorPos(int x, int y); public static void PointerAt(out Spot at) { at = default; if (Windows) GetCursorPos(out at); } public static void PointerTo(Spot at) { if (Windows) SetCursorPos(at.X, at.Y); }
         /// <summary>False on Linux: nothing of Windows may be called there.</summary>
-        public static readonly bool Windows = System.IO.Path.DirectorySeparatorChar == '\\';
+        public static readonly bool Windows = System.IO.Path.DirectorySeparatorChar == '\\' && System.Environment.GetEnvironmentVariable("LBC_AS_LINUX") == null;
 
         // ---- names
 
