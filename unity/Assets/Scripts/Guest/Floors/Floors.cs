@@ -11,7 +11,7 @@ namespace Lbc
     {
         private sealed class Lift { public int Floor; public Transform Root, L, R, Rope; public float Open; public Vector3 In(Vector3 p) => Root.InverseTransformPoint(p); }
         private static readonly List<UpperFloor> _plans = new List<UpperFloor>(); private static readonly List<Lift> _lifts = new List<Lift>(); private static GuestMode _g; private static Transform _root; private static IFloorRules _rules; private static Person _doorman, _barman, _pianist;
-        private static IEnumerator<int> _work; private static int _to; private static float _ride, _told; private static bool _moved, _panel, _rang, _press; private static Point _hallBar; private static string _error; private static bool _hooked;
+        private static IEnumerator<int> _work; private static int _to; private static float _ride, _told; private static bool _moved, _panel, _rang, _press, _leaves; private static Point _hallBar; private static string _error; private static bool _hooked;
         public static int Now { get; private set; } = 1; public static float X => -(Now - 1) * World.Apart; public static bool Riding => _ride > 0; public static IFloorRules Rules => _rules;
         public static string Name(int floor) => PlainFloorRules.Names[floor]; private static UpperFloor Plan(int floor) => _plans.FirstOrDefault(p => p.floor == floor); public static Zone[] Zones => Plan(Now)?.zones ?? World.Zones.Where(z => World.FloorOf(z.Area.center.x) == 0).ToArray();
         public static Transform House => Plan(Now)?.Model.transform ?? Stage.Hall.transform; public static int HighestBet(Plot p) => Plan(World.FloorOf(p.Pos.x) + 1)?.maxBet ?? 500;
@@ -85,7 +85,7 @@ namespace Lbc
         }
         private static IEnumerator<int> _slip; public static bool Has => _lifts.Count > 0; private static Transform Here => _lifts.First(l => l.Floor == Now).Root;
         /// <summary>A place on the middle line of the lift: before the doors below 0, in the cabin above .4.</summary>
-        internal static Vector3 LiftAt(float z) { var p = Here.TransformPoint(0, 0, z); p.y = 0; return p; } internal static float LiftYaw => Here.eulerAngles.y + 180;
+        internal static Vector3 LiftAt(float z) { var p = Here.TransformPoint(0, 0, z); p.y = 0; return p; } internal static float LiftYaw => Here.eulerAngles.y + 180; internal static bool DoorsShut => _lifts.First(l => l.Floor == Now).Open < .55f; internal static bool Inside => _lifts.First(l => l.Floor == Now).In(_g.Feet).z > .4f && Mathf.Abs(_lifts.First(l => l.Floor == Now).In(_g.Feet).x) < 1.05f;
         /// <summary>Back to the hall while the player sees something else: one small step a picture.</summary>
         internal static void Slip() { if (Now == 1 && _slip == null) return; _slip ??= Load(1); if (!_slip.MoveNext()) _slip = null; }
         internal static void SlipNow() { while (Now > 1 || _slip != null) Slip(); }
@@ -97,7 +97,7 @@ namespace Lbc
         public static void Tick(Ui ui, float dt)
         {
             if (_g == null || _lifts.Count == 0) return; FarTick(dt); _doorman?.Tick(dt); if (Now > 1) { _barman?.Tick(dt); _pianist?.Tick(dt); } LiftSound.Motor(_ride > 1 && !_rang); if (_g.At != null) return; var here = _lifts.First(l => l.Floor == Now); var me = here.In(_g.Feet); bool inside = Mathf.Abs(me.x) < 1.05f && me.z > .40f && me.z < 2.5f; // the model's front is local -Z in the engine
-            bool free = Now > 1 || Best2(); if (here.Rope != null && Now == 1) here.Rope.gameObject.SetActive(!free);
+            _leaves = inside || _leaves && Mathf.Abs(me.x) < 1.2f && me.z > -1.45f && me.z < 2.5f; bool free = Now > 1 || _leaves /* who comes out of the cabin always gets out, also when the house watches: doors open, no rope, until the doorway is behind them */ || Best2(); if (here.Rope != null && Now == 1) here.Rope.gameObject.SetActive(!free);
             if (_ride > 0)
             {
                 _ride += dt; if (_ride > 1.2f && _work != null) { try { if (!_work.MoveNext()) _work = null; } catch (Exception e) { Debug.LogException(e); _error = e.Message; _work = null; if (!_moved) Now = here.Floor; } }
