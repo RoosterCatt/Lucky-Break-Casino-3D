@@ -35,7 +35,7 @@ if (-not (Test-Path "$game\stamp.txt") -or [IO.File]::ReadAllText("$game\stamp.t
 }
 Copy-Item "$mine\bin\Assembly-CSharp.dll" "$game\LuckyBreakCasino3D_Data\Managed\Assembly-CSharp.dll" -Force
 Copy-Item "$root\unity\Assets\Plugins\Rules\*.dll" "$game\LuckyBreakCasino3D_Data\Managed\" -Force
-$log = "$mine\run.log"; $a = "-batchmode -silent-crashes -logFile `"$log`" -seed $Seed -w $W -h $H"
+$log = "$mine\run.log"; $a = "-batchmode -silent-crashes -logFile `"$log`" -seed $Seed -w $W -h $H $($env:LBC_ARGS)"
 if ($Plots) { $a += " -only $Plots" }
 if ($World) { $a += " -world `"$((Resolve-Path -LiteralPath $World).Path)`"" }
 if ($Net) { $port = Get-Random -Minimum 28000 -Maximum 29000; $i = 0; $logs = @(); $many = @(foreach ($n in $Net -split ';') { $l = "$mine\run$i.log"; $logs += $l; ($a.Replace($log, $l) + " -nettest `"$n`" -netport $port -out `"$mine\shots`""); $i++ }) }

@@ -60,7 +60,7 @@ function Start-Heavy([string]$file, [string[]]$arguments, [double]$minutes, [swi
             $gate.ReleaseMutex(); $gated = $false; foreach ($m in $mine) { $m.ReleaseMutex() }; $mine = @(); Start-Sleep 4
         }
         Remove-Item -LiteralPath "$($script:HeavyQueue)\$ticket" -Force -Confirm:$false -ErrorAction SilentlyContinue
-        if (-not $beside) { for ($i = 0; ($why = Test-Room); $i++) { if ($why -like 'the user*' -and $i -gt 1) { $i = 1 } <# as long as they like #>; if ($i -ge 120) { throw "not enough room to start safely: $why" }; if ($i -eq 0) { Write-Host "waiting for free memory: $why" }; Start-Sleep 5 } }
+        if (-not $beside) { for ($i = 0; ($why = Test-Room); $i++) { if ($why -like 'the user*' -and $i -gt 1) { $i = 1 } <# as long as they like #>; if ($i -ge 3600) { <# five hours: a game of the user may hold the memory for a whole evening #> throw "not enough room to start safely: $why" }; if ($i -eq 0) { Write-Host "waiting for free memory: $why" }; Start-Sleep 5 } }
         $first = if ($arguments) { $arguments[0] } else { '' }; $began = [DateTime]::Now
         $p = Start-Process $file -ArgumentList $first -PassThru -WindowStyle Hidden; $null = $p.Handle
         foreach ($a in @($arguments | Select-Object -Skip 1)) { Start-Sleep 1; $q = Start-Process $file -ArgumentList $a -PassThru -WindowStyle Hidden; $null = $q.Handle; try { $q.PriorityClass = 'BelowNormal' } catch { }; $more += $q }
