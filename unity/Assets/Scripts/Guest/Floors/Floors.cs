@@ -60,7 +60,7 @@ namespace Lbc
             if (floor > 1 && Plan(floor) == null)
             {
                 var f = World.ReadFloor(Resources.Load<TextAsset>(name).text); Note("plan"); yield return 0; var think = Task.Run(() => World.WorkOut(f));
-                if (!Kit.Loaded(name) && !(_ride == 0 && Kit.Has(name)) /* a saved game upstairs: at once. Waiting for the loader in one go would never end */) { var ask = Resources.LoadAsync<GameObject>("models/" + name); while (!ask.isDone) yield return 0; Kit.Known(name, ask.asset as GameObject); }
+                if (!Kit.Loaded(name) && !(_ride == 0 && !only && Kit.Has(name)) /* a saved game upstairs: at once. Waiting for the loader in one go would never end */) { var ask = Resources.LoadAsync<GameObject>("models/" + name); while (!ask.isDone && !_rush) yield return 0; /* in a rush .asset waits for the loader */ Kit.Known(name, ask.asset as GameObject); }
                 w.Restart(); f.Model = Kit.Model(name, null, new Vector3(-(floor - 1) * World.Apart, 0, 0)); Note("house"); yield return 0; w.Restart(); Stage.Dress(f.Model); f.Lamps = new GameObject("Lamps " + name).transform; f.Lamps.SetParent(Stage.LampRoot); Stage.Lamps(f.Lamps, f.lights); Note("lamps"); yield return 0;
                 while (!think.IsCompleted) yield return 0; if (think.IsFaulted) throw think.Exception; w.Restart(); World.Add(f); _plans.Add(f); Make(floor, f.lift.Pos, -f.lift.yaw); Note("walls"); yield return 0;
                 foreach (var p in f.plots) { w.Restart(); Station.InHalves = true; Station s; try { s = GameRoot.BuildStation(p); } finally { Station.InHalves = false; } if (s?.Rest != null) { f.Tables.Add(s); GameRoot.Stations.Remove(s); /* nobody sees half a table */ Note(p.id); yield return 0; w.Restart(); try { s.Rest(); } finally { s.Rest = null; GameRoot.Stations.Add(s); } } if (s != null) { if (!f.Tables.Contains(s)) f.Tables.Add(s); foreach (var c in s.Chairs) if (c != null) Kit.Tint(c.gameObject, "tint_primary", Pal.Hex("#16284A")); } Note(p.id); yield return 0; }
@@ -88,9 +88,12 @@ namespace Lbc
         internal static Vector3 LiftAt(float z) { var p = Here.TransformPoint(0, 0, z); p.y = 0; return p; } internal static float LiftYaw => Here.eulerAngles.y + 180; internal static bool DoorsShut => _lifts.First(l => l.Floor == Now).Open < .55f; internal static bool Inside => _lifts.First(l => l.Floor == Now).In(_g.Feet).z > .4f && Mathf.Abs(_lifts.First(l => l.Floor == Now).In(_g.Feet).x) < 1.05f;
         /// <summary>Back to the hall while the player sees something else: one small step a picture.</summary>
         internal static void Slip() { if (Now == 1 && _slip == null) return; _slip ??= Load(1); if (!_slip.MoveNext()) _slip = null; }
-        internal static void SlipNow() { while (Now > 1 || _slip != null) Slip(); }
+        internal static void SlipNow() { if (Now == 1 && _slip == null) return; Finish(); while (Now > 1 || _slip != null) Slip(); }
+        /// <summary>The floor of a friend that is just being built gets done first. The loader waits for it, and in one picture nobody else would work on it.</summary>
+        private static void Finish() { _rush = true; try { while (_for != null) Advance(ref _for); while (_people != null) Advance(ref _people); } finally { _rush = false; } }
+        private static bool _rush;
         /// <summary>At once, for a saved game and for tests.</summary>
-        public static void Jump(int floor) { if (floor == Now) return; _ride = 0; var l = Load(floor); while (l.MoveNext()) { } var stay = _lifts.First(x => x.Floor == Now); stay.Open = 0; }
+        public static void Jump(int floor) { if (floor == Now) return; _ride = 0; Finish(); var l = Load(floor); while (l.MoveNext()) { } var stay = _lifts.First(x => x.Floor == Now); stay.Open = 0; }
 
         // ---- every frame
 

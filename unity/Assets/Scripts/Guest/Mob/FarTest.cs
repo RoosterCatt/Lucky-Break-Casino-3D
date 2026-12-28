@@ -62,9 +62,9 @@ namespace Lbc
 
         // ---- floors and encounters, step by step: both copies do the same step at the same time and wait for each other with written words
 
-        private static readonly string[] FloorSteps = { "ride", "both", "follow", "cut", "limit", "guard" }, TalkSteps = { "reply", "bribe", "fight", "page" }, PauseSteps = { "page", "fightwait", "fightout" }; /* the last ones only by name: after many fights the house comes for the friend first */ private static int _farWho, _farRounds; private static decimal _farWon;
+        private static readonly string[] FloorSteps = { "ride", "both", "follow", "cut", "limit", "guard" }, TalkSteps = { "reply", "bribe", "fight", "page" }, PauseSteps = { "page", "fightwait", "fightout" }, JumpSteps = { "jump" }; /* the last ones only by name: after many fights the house comes for the friend first */ private static int _farWho, _farRounds; private static decimal _farWon;
         private static readonly HashSet<string> _farHeard = new HashSet<string>(), _farPassed = new HashSet<string>(); private static readonly Dictionary<string, decimal> _farNum = new Dictionary<string, decimal>();
-        private static string[] Steps(string what) => what == "" ? FloorSteps.Concat(TalkSteps).ToArray() : what == "floors" ? FloorSteps : what.Contains("+") ? FloorSteps.Concat(TalkSteps).Union(PauseSteps).Where(s => what.Split('+').Contains(s)).ToArray() : what == "talk" ? TalkSteps : what == "pot" ? PotSteps : what == "pothome" || PotSteps.Contains(what) ? new[] { what } : FloorSteps.Concat(TalkSteps).Where(s => s == what).ToArray();
+        private static string[] Steps(string what) => what == "" ? FloorSteps.Concat(TalkSteps).ToArray() : what == "floors" ? FloorSteps : what.Contains("+") ? FloorSteps.Concat(TalkSteps).Union(PauseSteps).Where(s => what.Split('+').Contains(s)).ToArray() : what == "talk" ? TalkSteps : what == "pot" ? PotSteps : what == "pothome" || PotSteps.Contains(what) ? new[] { what } : FloorSteps.Concat(TalkSteps).Concat(JumpSteps).Where(s => s == what).ToArray();
         private static void Check(bool ok, string what) { if (ok) Note("ok: " + what); else Bad(what); }
         private static GuestMode Guest => (GuestMode)GameRoot.Mode;
         private static int Level(Vector3 p) => World.FloorOf(p.x) + 1;
@@ -99,7 +99,7 @@ namespace Lbc
             foreach (string s in steps)
             {
                 yield return Meet("begin " + s); Note("---- " + s); double t0 = Now; int given = Floors.RidesGiven, refused = Floors.RidesRefused; decimal booked = Purse.Total; if (Floors.Now != 1) yield return Lift(1); if (host) Guest.Put(Vector3.zero, 180); /* out of the cabin, or the next ride takes me along */ yield return Meet("ready " + s);
-                yield return s == "ride" ? StepRide(host) : s == "both" ? StepBoth(host) : s == "follow" ? StepFollow(host) : s == "cut" ? StepCut(host) : s == "limit" ? StepLimit(host) : s == "guard" ? StepGuard(host) : s.StartsWith("pot") ? StepPot(host, s) : StepTalk(host, s);
+                yield return s == "ride" ? StepRide(host) : s == "both" ? StepBoth(host) : s == "follow" ? StepFollow(host) : s == "cut" ? StepCut(host) : s == "limit" ? StepLimit(host) : s == "guard" ? StepGuard(host) : s == "jump" ? StepJump(host) : s.StartsWith("pot") ? StepPot(host, s) : StepTalk(host, s);
                 if (_potOver) yield break;
                 // money on both sides, after everything that was on the way has arrived
                 if (Session.Balance != had + Purse.Total - purse + _farWon) Bad($"{s}: my wallet {Session.Balance} is not {had} + bookings {Purse.Total - purse} + rounds {_farWon}"); if (FloorSteps.Contains(s) && Purse.Total != booked) Bad($"{s}: the house moved {Purse.Total - booked} of my money, and nobody bought or paid anything (a round booked twice?)");
@@ -118,6 +118,20 @@ namespace Lbc
             }
             int before = Crowd.Everybody.Count, up = 0; yield return Meet("ride up"); Check(Book("up") == 2, "the book has the friend on floor 2"); Check(Floors.Now == 1 && Level(Guest.Feet) == 1, "the host stayed on floor 1"); yield return Until(() => { if (Crowd.OtherFloor == 2) Crowd.Elsewhere(() => up = Crowd.Everybody.Count(c => c.P.Go != null && Level(c.P.T.position) == 2)); return up >= 20; }, 60, "people come to floor 2"); yield return Rest(3); Crowd.Elsewhere(() => up = Crowd.Everybody.Count); Say("people", up); Check(Crowd.Everybody.Count >= before * .7f && Crowd.Everybody.All(c => c.P.Go == null || Level(c.P.T.position) == 1), $"my people stay on floor 1: {before} -> {Crowd.Everybody.Count}, upstairs {up}"); Check(Shareds(2).Count > 5 && Shareds(2).All(s => Friends.Host.Tables.Any(t => t.Id == s.Plot.id)), Shareds(2).Count + " tables of floor 2 at the host"); yield return Until(() => Eyes() > 0, 10, "the house has eyes upstairs"); yield return Until(() => SeesPlayer(2), 10, "the friend is drawn on floor 2"); yield return Picture("far_ride_host"); yield return Meet("ride seen");
             yield return Meet("ride down"); Check(Book("down") == 1, "the book has the friend on floor 1"); yield return Until(() => Crowd.OtherFloor == 0, 45, "the people upstairs go home"); Check(Eyes() == 0, "no eyes are left upstairs: " + Eyes()); yield return Meet("ride empty");
+        }
+        /// <summary>The host is put on another floor at once (a saved game, thrown out) in the moment in which the floor of a friend is being built, and again while its people come.</summary>
+        private static IEnumerator StepJump(bool host)
+        {
+            if (!host)
+            {
+                yield return Meet("jump go"); yield return Lift(2); yield return Meet("jump up"); yield return Meet("jump one"); yield return Lift(1); yield return Meet("jump down"); yield return Meet("jump two"); yield return Lift(2); yield return Meet("jump up again"); yield return Meet("jump done");
+                Check(Floors.Now == 2 && Shareds(2).All(s => s.Net != null && s.Net.Index >= 0), "I am still upstairs, all tables shared"); yield return Until(() => Seen(2) >= 15, 30, "I see people upstairs"); yield return Lift(1); yield return Meet("jump home"); yield break;
+            }
+            void Now2(string when) { double t = Time.realtimeSinceStartupAsDouble; Note("jump up now, " + when); Floors.Jump(2); Check(Floors.Now == 2 && !Floors.Building && !Floors.Peopling, $"jumped up {when}, {(Time.realtimeSinceStartupAsDouble - t) * 1000:0} ms"); }
+            yield return Meet("jump go"); yield return Until(() => Floors.Building, 60, "the friend's floor is being built"); yield return null; yield return null; Now2("while it was built"); yield return Meet("jump up"); yield return Rest(2); Floors.Jump(1); yield return Rest(1);
+            yield return Meet("jump one"); yield return Meet("jump down"); yield return Until(() => Floors.Peopling, 60, "the people upstairs go home"); Now2("while people went"); yield return Rest(1); Floors.Jump(1); yield return Until(() => Crowd.OtherFloor == 0 && !Floors.Peopling, 60, "nobody is upstairs");
+            yield return Meet("jump two"); yield return Until(() => Floors.Peopling, 60, "people come upstairs"); yield return null; yield return null; Now2("while people came"); Check(Crowd.Everybody.Count >= 20, Crowd.Everybody.Count + " people around me"); yield return Meet("jump up again"); yield return Rest(1);
+            Floors.Jump(1); yield return Rest(3); Check(Floors.Now == 1 && Book("jump") == 2, "I am back in the hall, the friend is upstairs"); yield return Meet("jump done"); yield return Meet("jump home");
         }
         /// <summary>One cabin: the host presses on the way up, the friend on the way down.</summary>
         private static IEnumerator StepBoth(bool host)

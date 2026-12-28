@@ -21,6 +21,8 @@ namespace Lbc
         private static NetHost _farHost; private static NetClient _farLine; private static int _told2, _granted, _asked2; private static float _askedAt, _farBeat, _idle, _ownAt; private static decimal _ownTold;
         /// <summary>Friend: the highest floor that is open in the host's house. Rides given and refused, for tests.</summary>
         public static int FarOpen { get; private set; } = 1; public static int RidesGiven, RidesRefused; public static double OtherMs, OtherWorst; public static int OtherFrames;
+        /// <summary>For tests: a floor of a friend is being built, its people are coming.</summary>
+        internal static bool Building => _for != null; internal static bool Peopling => _people != null;
         internal static int Lend(int floor) { int was = Now; Now = floor; return was; }
         /// <summary>Somebody who is not at this computer stands on this floor, or rides there.</summary>
         internal static bool FriendOn(int floor) => _on.ContainsValue(floor);
