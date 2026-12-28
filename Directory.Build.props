@@ -5,6 +5,6 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <PathMap>$(MSBuildThisFileDirectory)=./</PathMap> <!-- no folder names of this PC in the finished files -->
+    <PathMap Condition="!$(MSBuildProjectName.EndsWith('.Tests'))">$(MSBuildThisFileDirectory)=./</PathMap> <!-- no folder names of this PC in the finished files; the tests need them to find their old saves -->
   </PropertyGroup>
 </Project>

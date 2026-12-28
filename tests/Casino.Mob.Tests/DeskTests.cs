@@ -80,6 +80,28 @@ public class DeskTests(Xunit.Abstractions.ITestOutputHelper say)
         }
     }
 
+    /// <summary>User, 2026-12-28: anyone can join, also with an empty wallet. That one plays with what is free, and owns nothing of it.</summary>
+    [Fact]
+    public void Somebody_without_money_plays_along()
+    {
+        foreach (bool line in new[] { true, false })
+        {
+            var w = new World(); w.Come(1, 1000); w.Come(2, 0); w.Calm(); w.Desk.Switch(true, false); w.Calm(); w.Join(1, 1000); w.Join(2, 0); Assert.True(w.Hand[2].In); Assert.False(w.Hand[2].Join("x", 0)); for (int i = 0; i < 60; i++) w.Beat();
+            Assert.Equal(0, w.Hand[2].Hand); /* the first one carries it all */ w.Hand[1].Carry(0); for (int i = 0; i < 60; i++) w.Beat(); Assert.Equal(500, w.Hand[2].Hand); Assert.Equal(0, w.Hand[2].Page.Of(2)!.Part); w.Same();
+            w.Play(2, 500, 1500); for (int i = 0; i < 60; i++) w.Beat(); w.Same(); Assert.Equal(2000, w.Hand[1].Page.Of(1)!.Part); Assert.Equal(0, w.Hand[2].Home);
+            if (line) { w.Hand[2].Leave(); for (int i = 0; i < 60; i++) w.Beat(); Assert.False(w.Hand[2].In); } else { w.Cut(2); w.Leave(2); for (int i = 0; i < 60; i++) w.Beat(); }
+            Assert.Equal(0, w.Wallet[2]); w.Same(); Assert.Equal(2000, w.Desk.Pot.PartOf(1)); Assert.Equal(0, w.Desk.Wrong); w.Desk.Switch(false, false); for (int i = 0; i < 60; i++) w.Beat(); Assert.Equal(2000, w.Wallet[1]); w.Same();
+        }
+    }
+
+    /// <summary>The only one who owned the pot is gone for good, and a player without a share carries what is left: it stays there, and new money does not swallow it.</summary>
+    [Fact]
+    public void Money_without_an_owner_stays_with_those_who_are_there()
+    {
+        var w = new World(); w.Come(1, 100); w.Come(2, 1000); w.Calm(); w.Desk.Switch(true, false); w.Calm(); w.Join(2, 1000); w.Hand[2].Carry(0); w.Join(1, 0); w.Hand[1].Carry(3); for (int i = 0; i < 60; i++) w.Beat(); Assert.Equal(900, w.Hand[1].Hand);
+        w.Cut(2); w.Leave(2); for (int i = 0; i < 60; i++) w.Beat(); w.Same(); Assert.Equal(w.Desk.Pot.Worth, w.Desk.Pot.PartOf(1)); Assert.Equal(900, w.Desk.Pot.Worth); w.Join(1, 100); for (int i = 0; i < 60; i++) w.Beat(); w.Desk.Switch(false, false); for (int i = 0; i < 60; i++) w.Beat(); Assert.Equal(1000, w.Wallet[1]); w.Same(); Assert.Equal(0, w.Desk.Wrong);
+    }
+
     /// <summary>Anything in any order: rounds, joins, levels, leaving, being caught, the switch, lines that break for a while or for good, and the host's own end.</summary>
     [Fact]
     public void No_cent_appears_or_vanishes()
@@ -94,7 +116,7 @@ public class DeskTests(Xunit.Abstractions.ITestOutputHelper say)
                 bool up = !w.Down.Contains(p);
                 switch (r.Next(20))
                 {
-                    case 0: if (up && w.Lying[p] == 0) w.Join(p, Math.Min(w.Wallet[p], r.Next(1, 200000) / 100m)); break;
+                    case 0: if (up && w.Lying[p] == 0) w.Join(p, Math.Min(w.Wallet[p], r.Next(3) == 0 ? 0 : r.Next(1, 200000) / 100m)); break;
                     case 1: h.Carry(r.Next(4)); break;
                     case 2: if (r.Next(4) == 0 && w.Lying[p] == 0) h.Leave(); break;
                     case 3: if (p == 1) w.Desk.Switch(r.Next(3) > 0, false); break;

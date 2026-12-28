@@ -15,13 +15,13 @@ namespace Casino.Net
     /// bet on a second circle (A = 1), as in single player. State: Numbers = shoe number, cards left / 100, cards left % 100, running Hi-Lo count + 128, all as before
     /// the first card of the running round; Seats[i].Numbers = the circle of each hand.
     /// </summary>
-    public sealed class SharedBlackjack : BetTable
+    public sealed partial class SharedBlackjack : BetTable
     {
         public const int Hit = 1, Stand = 2, Double = 3, Split = 4, Surrender = 5, Insure = 6, NoInsurance = 7, HouseShuffles = 8; public const decimal MaxBet = 500;
-        private readonly BlackjackRules _rules; private BlackjackGame? _game; private readonly List<int> _box = new List<int>(), _circle = new List<int>(); private readonly decimal[] _insured; private readonly bool[] _answered; private readonly int[][] _outcome; public double CardTime = 1; public bool Patient; private bool _solo, _fresh; private int _shoes; private LiveCountSession? _count; private int _left, _running;
-        public SharedBlackjack(string id, BlackjackRules rules, int seats = 5) : base(id, TableKind.Blackjack, rules.DeckCount == 1 ? Math.Min(seats, 4) : Math.Min(seats, 7)) { _rules = rules; _insured = new decimal[Seats.Length]; _answered = new bool[Seats.Length]; _outcome = new int[Seats.Length][]; }
+        private readonly BlackjackRules _rules; private BlackjackGame? _game; private readonly List<int> _box = new List<int>(), _circle = new List<int>(); private readonly decimal[] _insured; private readonly bool[] _answered; private readonly int[][] _outcome; public double CardTime = 1; public bool Patient; private bool _solo, _fresh, _first; private int _shoes; private LiveCountSession? _count; private int _left, _running;
+        public SharedBlackjack(string id, BlackjackRules rules, int seats = 5) : base(id, TableKind.Blackjack, rules.DeckCount == 1 ? Math.Min(seats, 5) : Math.Min(seats, 7)) { _rules = rules; _insured = new decimal[Seats.Length]; _answered = new bool[Seats.Length]; _outcome = new int[Seats.Length][]; }
 
-        internal override string? Allowed(Seat s, TableAct a) => a.A != 0 && !(Patient && a.A == 1) || a.B != 0 ? "No such bet" : a.A == 1 && Seats.Any(x => x.Taken && x != s) ? "One circle each while friends play" : a.Amount < 1 || Limit <= 0 && a.Amount > MaxBet ? "Bet $1 to $500" : null;
+        internal override string? Allowed(Seat s, TableAct a) => a.A != 0 && !(Patient && a.A == 1) || a.B != 0 ? "No such bet" : a.A == 1 && Seats.Any(x => x.Taken && x != s) ? "One circle each while friends play" : a.A == 1 && Near(Seats.Length, s.No, k => !Seats[k].Taken && _house[k] == null) < 0 ? "No free circle" : a.Amount < 1 || Limit <= 0 && a.Amount > MaxBet ? "Bet $1 to $500" : null;
         private Seat? Now => _game?.CurrentHand is { } h ? Seats[_box[h.BoxIndex]] : null;
         private List<BlackjackHand> Hands(Seat s) => _game == null || !_box.Contains(s.No) ? new List<BlackjackHand>() : _game.Hands.Where(h => _box[h.BoxIndex] == s.No).ToList();
         private decimal Insurance(Seat s) => decimal.Round(Hands(s).Sum(h => h.Bet) * .5m, 2, MidpointRounding.AwayFromZero);
@@ -35,6 +35,7 @@ namespace Casino.Net
         {
             if (Patient && Phase == TablePhase.Result && a.Op == TableOp.Ready) { s.Ready = a.A == 1; return null; }
             if (Patient && Open && a.Op == TableOp.Act && a.A == HouseShuffles) { _fresh = true; return null; }
+            if (Patient && a.Op == TableOp.Act && a.A == Hurry) { _quick = true; if (Phase == TablePhase.Turns && Now is { } n && House(n)) Shorten(.05); return null; }
             if (Phase == TablePhase.Insurance)
             {
                 if (a.Op != TableOp.Act || a.A != Insure && a.A != NoInsurance) return "Insurance: yes or no"; if (!_box.Contains(s.No) || _answered[s.No]) return "Not your turn";
@@ -49,12 +50,12 @@ namespace Casino.Net
         }
         private void Turn()
         {
-            if (_game!.Phase == BlackjackPhase.PlayerActions) Enter(TablePhase.Turns, TurnTime);
+            if (_game!.Phase == BlackjackPhase.PlayerActions) { bool first = _first; _first = false; Enter(TablePhase.Turns, House(Now!) ? Thinks(first) : TurnTime); }
             else Enter(TablePhase.Running, Math.Max(.01, CardTime * Math.Max(1, _game.Dealer.Cards.Count - 1)));
         }
         internal override void Check()
         {
-            bool solo = Patient && One(); if (solo) { _solo = true; Unhurried(); return; } if (_solo) { _solo = false; double t = Phase == TablePhase.Betting ? BetTime : Phase == TablePhase.Insurance ? Math.Min(12, TurnTime) : Phase == TablePhase.Turns ? TurnTime : Phase == TablePhase.Result ? ResultTime : 0; if (Until == 0 && t > 0) Shorten(t); }
+            if (Open) GuestBets(false); bool solo = Patient && One(); if (solo) { _solo = true; Unhurried(); return; } if (_solo) { _solo = false; double t = Phase == TablePhase.Betting ? BetTime : Phase == TablePhase.Insurance ? Math.Min(12, TurnTime) : Phase == TablePhase.Turns ? TurnTime : Phase == TablePhase.Result ? ResultTime : 0; if (Until == 0 && t > 0) Shorten(t); }
             if (Patient && Phase == TablePhase.Result && Seats.All(x => !x.Taken || x.Alone || x.Ready)) Shorten(0);
             base.Check(); if (Phase == TablePhase.Turns && Now!.Alone) Shorten(AloneTime);
             if (Phase == TablePhase.Insurance && _box.All(b => _answered[b] || Seats[b].Alone)) Shorten(0);
@@ -62,8 +63,8 @@ namespace Casino.Net
         /// <summary>Alone at the table: no clock, the player's own button goes on.</summary>
         private void Unhurried()
         {
-            var s = Seats.First(x => x.Taken); if (Open) { if (s.Bets.Count == 0) { if (Phase == TablePhase.Betting) Enter(TablePhase.Waiting, 0, false); return; } if (Phase == TablePhase.Waiting) Enter(TablePhase.Betting, 0, false); }
-            bool go = Phase == TablePhase.Betting || Phase == TablePhase.Result ? s.Ready : Phase == TablePhase.Insurance && _box.All(b => _answered[b]); if (Phase == TablePhase.Running) return; if (go) Shorten(0); else if (Until != 0) { Until = 0; Dirty = true; }
+            var s = Seats.First(x => x.Taken); if (Open) { if (!HasBets(s)) { if (Phase == TablePhase.Betting) Enter(TablePhase.Waiting, 0, false); return; } if (Phase == TablePhase.Waiting) Enter(TablePhase.Betting, 0, false); }
+            bool go = Phase == TablePhase.Betting || Phase == TablePhase.Result ? s.Ready : Phase == TablePhase.Insurance && _box.All(b => _answered[b]); if (Phase == TablePhase.Running || Phase == TablePhase.Turns && House(Now!) || Phase == TablePhase.Result && !_box.Contains(s.No)) return; if (go) Shorten(0); else if (Until != 0) { Until = 0; Dirty = true; }
         }
         private void See(BlackjackHand h) { foreach (var c in h.Cards) _count!.Observe(c); }
         private void Reckon() { _left = _game!.Shoe.Remaining; _running = (int)Math.Round(_count!.RunningCount); }
@@ -72,17 +73,18 @@ namespace Casino.Net
             switch (Phase)
             {
                 case TablePhase.Betting:
-                    Round++; _box.Clear(); _circle.Clear(); foreach (var s in Seats) { s.Ready = false; s.Staked = s.Returned = 0; s.Did = 0; _insured[s.No] = 0; _answered[s.No] = false; _outcome[s.No] = Array.Empty<int>(); foreach (var b in s.Bets.Keys.OrderBy(k => k.a)) { _box.Add(s.No); _circle.Add(b.a); } }
+                    GuestBets(true); if (Seats.All(s => s.Bets.Count == 0)) { Enter(TablePhase.Waiting, 0); return; } _first = true;
+                    Round++; _box.Clear(); _circle.Clear(); foreach (var s in Seats) { s.Ready = false; s.Staked = s.Returned = 0; s.Did = 0; _insured[s.No] = 0; _answered[s.No] = House(s); _outcome[s.No] = Array.Empty<int>(); foreach (var b in s.Bets.Keys.OrderBy(k => k.a)) { _box.Add(s.No); _circle.Add(b.a); } }
                     _game ??= new BlackjackGame(_rules, new Shoe(_rules.DeckCount, _rules.ReshuffleThreshold), Rng); _count ??= new LiveCountSession(CountSystem.HiLo, _rules.DeckCount);
                     if (_fresh) { _fresh = false; _game = new BlackjackGame(_rules, new Shoe(_rules.DeckCount, _rules.ReshuffleThreshold), Rng); } if (_game.Shoe.ShouldShuffleForNewRound) { _shoes = (_shoes + 1) % 200; _count.NewShoe(); _left = _rules.DeckCount * 52; _running = (int)Math.Round(_count.RunningCount); } else Reckon();
                     _game.Start(_box.Select((b, i) => Seats[b].Bets[(_circle[i], 0)]).ToList());
                     if (_game.InsuranceOffered) Enter(TablePhase.Insurance, Math.Min(12, TurnTime)); else Turn(); break;
                 case TablePhase.Insurance: _game!.TakeInsurance(false); Turn(); break; // each seat's own insurance is kept here and settled below by the same rules
-                case TablePhase.Turns: { var s = Now!; _game!.Act(BlackjackAction.Stand); s.Did = Stand; Turn(); break; }
+                case TablePhase.Turns: { var s = Now!; var act = _house[s.No] is { } g ? Decides(g) : BlackjackAction.Stand; _game!.Act(act); s.Did = 1 + (int)act; Turn(); break; }
                 case TablePhase.Running:
-                    foreach (int b in _box.Distinct()) { var s = Seats[b]; var r = BlackjackMath.Settle(_rules, _game!.Dealer, Hands(s), _insured[b] > 0, _insured[b]); Book(s, r.TotalStaked, r.TotalReturned); _outcome[b] = r.Hands.Select(h => 1 + (int)h.Outcome).ToArray(); }
+                    foreach (int b in _box.Distinct()) { var s = Seats[b]; var r = BlackjackMath.Settle(_rules, _game!.Dealer, Hands(s), _insured[b] > 0, _insured[b]); if (House(s)) { s.Staked = r.TotalStaked; s.Returned = r.TotalReturned; } else Book(s, r.TotalStaked, r.TotalReturned); _outcome[b] = r.Hands.Select(h => 1 + (int)h.Outcome).ToArray(); }
                     foreach (var h in _game!.Hands) See(h); See(_game.Dealer); Reckon(); Enter(TablePhase.Result, ResultTime); break;
-                case TablePhase.Result: Tidy(); _game!.Reset(); _box.Clear(); foreach (var s in Seats) s.Ready = false; FreeSeats(); Enter(TablePhase.Waiting, 0); break;
+                case TablePhase.Result: Tidy(); _game!.Reset(); _box.Clear(); foreach (var s in Seats) s.Ready = false; FreeSeats(); GuestsGo(); Enter(TablePhase.Waiting, 0); break;
             }
         }
         internal override double Run() => 0;
@@ -90,7 +92,7 @@ namespace Casino.Net
         internal override void Clear() { _game = null; _count = null; _box.Clear(); }
         internal override void Describe(TableState t, int viewer)
         {
-            t.Rules = _rules.Id; if (_count != null) { t.Numbers.Add(_shoes); t.Numbers.Add(_left / 100); t.Numbers.Add(_left % 100); t.Numbers.Add(Math.Max(0, Math.Min(255, _running + 128))); } if (_game == null || _box.Count == 0) return;
+            t.Rules = _rules.Id; for (int i = 0; i < Seats.Length; i++) t.Seats[i].Bot = _house[i] != null; if (_count != null) { t.Numbers.Add(_shoes); t.Numbers.Add(_left / 100); t.Numbers.Add(_left % 100); t.Numbers.Add(Math.Max(0, Math.Min(255, _running + 128))); } if (_game == null || _box.Count == 0) return;
             for (int i = 0; i < _game.Dealer.Cards.Count; i++) t.Dealer.Add(i == 1 && _game.HoleCardHidden ? Cards.Back : Cards.Code(_game.Dealer.Cards[i]));
             foreach (int b in _box.Distinct())
             {

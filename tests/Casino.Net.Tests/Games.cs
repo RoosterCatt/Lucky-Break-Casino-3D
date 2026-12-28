@@ -12,11 +12,11 @@ namespace Casino.Net.Tests;
 /// <summary>All shared tables, a player for each that tries everything, and a checker that looks into the bytes for hidden cards.</summary>
 public static class Games
 {
-    public static readonly string[] Ids = { "roulette", "craps", "wheel", "baccarat", "keno", "bingo", "blackjack", "single", "ultimate", "holdem", "pazaak" };
+    public static readonly string[] Ids = { "roulette", "craps", "wheel", "baccarat", "keno", "bingo", "blackjack", "single", "ultimate", "holdem", "pazaak", "race" };
     public static SharedTable Make(string id) => id switch
     {
         "roulette" => new SharedRoulette(id), "craps" => new SharedCraps(id), "wheel" => new SharedMoneyWheel(id), "baccarat" => new SharedBaccarat(id), "keno" => new SharedKeno(id), "bingo" => new SharedBingo(id), "blackjack" => new SharedBlackjack(id, BlackjackRules.VegasClassic, 7),
-        "single" => new SharedBlackjack(id, BlackjackRules.SingleDeck), "ultimate" => new SharedUltimate(id), "holdem" => new SharedHoldem(id), "pvp" => new SharedHoldem(id, bots: false), "pazaak" => new SharedPazaak(id), _ => throw new ArgumentException(id)
+        "single" => new SharedBlackjack(id, BlackjackRules.SingleDeck), "ultimate" => new SharedUltimate(id), "holdem" => new SharedHoldem(id), "pvp" => new SharedHoldem(id, bots: false), "pazaak" => new SharedPazaak(id), "race" => new SharedRace(id), _ => throw new ArgumentException(id)
     };
     public static List<SharedTable> AddAll(NetHost h) => Ids.Select(i => h.AddTable(Make(i))).ToList();
 
@@ -44,6 +44,7 @@ public static class Games
             case TableKind.Craps: { int k = r.Next(21); if (k >= 4 && k <= 7) { var w = me.Bets.Where(x => x.A == k - 4).OrderBy(_ => r.Next()).FirstOrDefault(); if (w.Amount > 0) c.Bet(id, k, w.B, r.Next(4) == 0 ? 0 : w.Amount * r.Next(1, 4)); } else c.Bet(id, k, 0, r.Next(10) == 0 ? 0 : chip); break; }
             case TableKind.MoneyWheel: c.Bet(id, r.Next(7), 0, chip); break;
             case TableKind.Baccarat: c.Bet(id, r.Next(3), 0, chip); break;
+            case TableKind.Race: { int k = r.Next(2); c.Bet(id, k, r.Next(k == 0 ? 6 : 15), chip); break; }
             case TableKind.Keno: c.Bet(id, 0, 0, chip, Enumerable.Range(1, 80).OrderBy(_ => r.Next()).Take(r.Next(1, 11)).ToList()); break;
             case TableKind.Bingo: if (r.Next(5) == 0) c.Act(id, 1); else c.Bet(id, 0, 0, chip); break;
             case TableKind.Blackjack: c.Bet(id, 0, 0, Math.Min(chip, 100)); break;

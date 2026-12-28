@@ -213,7 +213,8 @@
     { "id": "slot-x23", "kind": "slot", "x": -17.468, "z": 15.997, "yaw": 108, "variant": 6, "extra": true },
     { "id": "slot-x24", "kind": "slot", "x": -17.824, "z": 17.093, "yaw": 36, "variant": 1, "extra": true },
     { "id": "slot-x25", "kind": "slot", "x": -18.976, "z": 17.093, "yaw": -36, "variant": 4, "extra": true },
-    { "id": "slot-x26", "kind": "slot", "x": -19.332, "z": 15.997, "yaw": -108, "variant": 7, "extra": true }
+    { "id": "slot-x26", "kind": "slot", "x": -19.332, "z": 15.997, "yaw": -108, "variant": 7, "extra": true },
+    { "id": "race-1", "kind": "race", "x": 0, "z": 4.4, "yaw": 0, "variant": 0, "extra": true }
   ],
   "seats": [
     { "id": "slotwait-seat-1", "kind": "slotwait", "x": -15.9, "z": 19.35, "yaw": 0, "h": 0.48 },

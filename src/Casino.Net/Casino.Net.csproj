@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Casino.Core.Linked\Casino.Core.csproj" />
+    <ProjectReference Include="..\Casino.Extra\Casino.Extra.csproj" />
     <InternalsVisibleTo Include="Casino.Net.Tests" />
   </ItemGroup>
 </Project>

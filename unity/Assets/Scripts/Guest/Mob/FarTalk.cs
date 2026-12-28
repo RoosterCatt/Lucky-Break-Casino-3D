@@ -127,7 +127,7 @@ namespace Lbc
         internal static bool Heard2(string text) { foreach (var s in _speech) if (s.Text == text) return true; foreach (var v in _come) if (v.Text == text) return true; return false; }
     }
 
-    public static partial class Crowd { internal static int FigureOf(Member g) => _sent.TryGetValue(g, out int id) ? id : _kept2 != null && _kept2.Sent.TryGetValue(g, out id) ? id : 0; }
+    public static partial class Crowd { internal static int FigureOf(Member g) => _sent.TryGetValue(g, out int id) ? id : _more.Values.Select(k => k.Sent.TryGetValue(g, out int q) ? q : 0).FirstOrDefault(q => q != 0); }
 
     public static partial class GuestMob
     {

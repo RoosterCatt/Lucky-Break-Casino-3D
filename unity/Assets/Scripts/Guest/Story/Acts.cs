@@ -15,15 +15,16 @@ namespace Lbc
         {
             new Role("agnes", "Agnes Thimble", "person_cashier", "#5E7A6E", -7.6f, -20.6f) { Hair = "#C9C6C0" },
             new Role("verity", "Verity Plum", "person_woman3", "#4A1E4F", 2.6f - World.Apart, -16.8f) { Hair = "#2A1512" },
+            new Role("finch", "Leopold Finch", "person_man3", "#23262E", -6.3f - 2 * World.Apart, -6.9f) { Hair = "#B8B4AC" },
         };
         /// <summary>He sits at the piano (Floors makes him) and never gets up.</summary>
         private static readonly Role Pianist = new Role("cosmo", "Cosmo", "person_man5", "#0F0F12", -.68f - World.Apart, 17.5f);
         private static readonly Role[] Placed = Steady.Concat(new[] { Pianist }).ToArray();
         private static readonly Role Doorman = new Role("lift", "Hollis at the lift", "person_guard", "#101014", 23.35f, 11.75f);
-        private static readonly Dictionary<string, string> Lives = new Dictionary<string, string> { { "interest", "name0" }, { "lift", "lift" }, { "rope", "verity" }, { "tune", "cosmo" }, { "paper", "cosmo" }, { "balcony", "verity" } };
+        private static readonly Dictionary<string, string> Lives = new Dictionary<string, string> { { "interest", "name0" }, { "lift", "lift" }, { "rope", "verity" }, { "tune", "cosmo" }, { "paper", "cosmo" }, { "balcony", "verity" }, { "fog", "finch" }, { "ear", "finch" }, { "behind", "finch" }, { "armchair", "finch" } };
         private static readonly Dictionary<string, string> Hello = new Dictionary<string, string>
         {
-            { "agnes", "\"Lost property,\" she says. \"Teeth, umbrellas, a tuba. If you have lost your patience, I have three.\"" }, { "verity", "\"Good evening. You are on the list,\" says Verity Plum. She writes you on the list." }, { "cosmo", "He plays on with one hand and gives you the other. \"Requests cost extra,\" says Cosmo. \"Silence, too.\"" },
+            { "agnes", "\"Lost property,\" she says. \"Teeth, umbrellas, a tuba. If you have lost your patience, I have three.\"" }, { "verity", "\"Good evening. You are on the list,\" says Verity Plum. She writes you on the list." }, { "cosmo", "He plays on with one hand and gives you the other. \"Requests cost extra,\" says Cosmo. \"Silence, too.\"" }, { "finch", "\"Do not say anything yet,\" says Leopold Finch. \"It is still looking at you.\"" },
             { "lift", "\"It goes up,\" says Hollis. \"It also goes down. People ask about the first one only.\"" }, { "name0", "Vane smiles with the part of his face that is not needed elsewhere." },
         };
         private static List<LogEntry> _log = new List<LogEntry>(); private static List<StepDef> _open_ = new List<StepDef>(); private static float _openT;
@@ -43,7 +44,7 @@ namespace Lbc
         private static LogEntry? Pinned() { var l = OpenLog(); foreach (var e in l) if (e.Id == Pin) return e; foreach (var e in l) if (!e.Def.Side) return e; return l.Count > 0 ? l[0] : (LogEntry?)null; }
         private static Vector3 LiftSpot => Floors.Now == 1 ? new Vector3(22.8f, 0, 13) : Floors.LiftAt(-1.3f);
         /// <summary>A place of a person, or the lift when that person is on another floor.</summary>
-        private static Aim3 To(Role r, string text) { if (r == null) return new Aim3 { Text = text }; if (!SameFloor(r)) return new Aim3 { Text = text + (Floors.Now == 1 ? "  (take the lift)" : "  (downstairs)"), Where = "The lift", At = LiftSpot }; return new Aim3 { Text = text, Where = r.Name, At = FigureOf(r.Id)?.M.P.T.position ?? (r == Doorman ? new Vector3(22.6f, 0, 12.2f) : r == Pianist ? SpotNear(r.X, r.Z - 1.4f) : SpotNear(r.X, r.Z)) }; }
+        private static Aim3 To(Role r, string text) { if (r == null) return new Aim3 { Text = text }; if (!SameFloor(r)) return new Aim3 { Text = text + (World.FloorOf(r.X) >= Floors.Now ? "  (take the lift)" : "  (downstairs)"), Where = "The lift", At = LiftSpot }; return new Aim3 { Text = text, Where = r.Name, At = FigureOf(r.Id)?.M.P.T.position ?? (r == Doorman ? new Vector3(22.6f, 0, 12.2f) : r == Pianist ? SpotNear(r.X, r.Z - 1.4f) : SpotNear(r.X, r.Z)) }; }
         /// <summary>What to do next for a quest that is not a chapter of the old story.</summary>
         private static Aim3 GoalOf(LogEntry e)
         {

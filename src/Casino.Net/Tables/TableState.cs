@@ -3,7 +3,7 @@ using Casino.Core.Poker;
 
 namespace Casino.Net
 {
-    public enum TableKind { Roulette, Craps, MoneyWheel, Baccarat, Keno, Bingo, Blackjack, Ultimate, Holdem, Pazaak }
+    public enum TableKind { Roulette, Craps, MoneyWheel, Baccarat, Keno, Bingo, Blackjack, Ultimate, Holdem, Pazaak, Race }
     /// <summary>Waiting: nobody has bet yet. Betting: the clock runs. Insurance and Turns: players decide. Running: ball, dice or cards are on the way, the result is fixed. Result: paid.</summary>
     public enum TablePhase { Waiting, Betting, Insurance, Turns, Running, Result }
 
@@ -81,7 +81,7 @@ namespace Casino.Net
 
         internal void Io(Pack p)
         {
-            p.Int(ref Index, 0, 255); p.Enum(ref Kind, (int)TableKind.Pazaak); p.Enum(ref Phase, (int)TablePhase.Result); p.Int(ref Step, 0, int.MaxValue); p.Int(ref Round, 0, int.MaxValue); p.UInt(ref Until);
+            p.Int(ref Index, 0, 255); p.Enum(ref Kind, (int)TableKind.Race); p.Enum(ref Phase, (int)TablePhase.Result); p.Int(ref Step, 0, int.MaxValue); p.Int(ref Round, 0, int.MaxValue); p.UInt(ref Until);
             p.Int(ref Turn, -1, 20); p.Int(ref TurnHand, -1, 20); p.Int(ref Point, 0, 12); p.Int(ref Button, -1, 20); p.Money(ref Pot); p.List(ref Seats, 12, SeatState.Io); p.Ints(ref Dealer, 24, 0, 52); p.Ints(ref Board, 5, 0, 52);
             p.Ints(ref Numbers, 75, 0, 255); p.Ints(ref History, 24, 0, 255); p.Ints(ref Choices, 12, 0, 20); p.Money(ref Call); p.Money(ref MinRaise); p.Money(ref MaxRaise); p.Str(ref Rules, NetRules.PlaceLength);
         }
@@ -91,6 +91,6 @@ namespace Casino.Net
     public sealed class TableInfo
     {
         public int Index; public string Id = ""; public TableKind Kind; public List<int> Seats = new List<int>();
-        internal void Io(Pack p) { p.Int(ref Index, 0, 255); p.Str(ref Id, NetRules.PlaceLength); p.Enum(ref Kind, (int)TableKind.Pazaak); p.Ints(ref Seats, 12, 0, 255); }
+        internal void Io(Pack p) { p.Int(ref Index, 0, 255); p.Str(ref Id, NetRules.PlaceLength); p.Enum(ref Kind, (int)TableKind.Race); p.Ints(ref Seats, 12, 0, 255); }
     }
 }

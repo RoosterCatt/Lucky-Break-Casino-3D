@@ -16,7 +16,7 @@ namespace Lbc
     /// </summary>
     public static partial class Friends
     {
-        public static string Version = "3D-6.1";
+        public static string Version = "3D-7";
         public static NetHost Host { get; private set; } public static NetClient Me { get; private set; }
         public static bool On => Me != null; public static bool Hosting => Host != null; /// <summary>The crowd comes from another computer.</summary>
         public static bool Remote => Me != null && Host == null;
@@ -54,14 +54,14 @@ namespace Lbc
         private static void Changed(ClientState s)
         {
             if (s != ClientState.In) return; if (_entered) { Hud.Toast("Back in the game", Pal.Win); foreach (var t in _list) t.Again(); if (_place != null) Me.Claim(_place); return; }
-            _entered = true; if (Host == null) Mayhem.Local = Me.Id; foreach (var x in GameRoot.Stations) if (x is ISharedGame g) { var t = new Shared(x, g) { Index = -1 }; x.Net = t; _tables[x.Plot.id] = t; _list.Add(t); } double from = Clock(); Shared.Prepare(); TeamPot.Begin(Me, Host); GameRoot.Go("GuestMode"); Own(from, "walking in");
+            _entered = true; if (Host == null) Mayhem.Local = Me.Id; foreach (var x in GameRoot.Stations) if (x is ISharedGame g) { var t = new Shared(x, g) { Index = -1 }; x.Net = t; _tables[x.Plot.id] = t; _list.Add(t); } double from = Clock(); Shared.Prepare(); TeamPot.Begin(Me, Host); Watched.Begin(Me, Host); Gifts.Begin(Me, Host); GameRoot.Go("GuestMode"); Own(from, "walking in");
         }
         /// <summary>Ends the game together. Bets that can still be taken back come back first.</summary>
         public static void Stop()
         {
             if (Me == null) return; var me = Me; var host = Host; if (_at != null && _seat >= 0) me.GetUp(_at.Plot.id);
             if (me.State == ClientState.In) for (int i = 0; i < 40 && (i < 3 || me.OnTables > 0 || !TeamPot.Last()); i++) { double now = Time.realtimeSinceStartupAsDouble; host?.Pump(now); me.Pump(now); if (host == null || !TeamPot.Last()) System.Threading.Thread.Sleep(10); }
-            foreach (var t in _list) t.Flush(); me.Leave(); foreach (var t in _list) { t.Flush(); t.Close(); } TeamPot.End(); _list.Clear(); _tables.Clear(); Me = null; host?.Dispose(); Host = null; Mayhem.Local = 1; Actors.End(); _at = null; _seat = -1; _place = null;
+            foreach (var t in _list) t.Flush(); me.Leave(); foreach (var t in _list) { t.Flush(); t.Close(); } Watched.End(); Gifts.End(); TeamPot.End(); _list.Clear(); _tables.Clear(); Me = null; host?.Dispose(); Host = null; Mayhem.Local = 1; Actors.End(); _at = null; _seat = -1; _place = null;
         }
 
         // ---- every frame
@@ -81,7 +81,7 @@ namespace Lbc
             double now = Time.realtimeSinceStartupAsDouble; if (Host != null) { if (_entered && (_fast -= dt) < 0) { _fast = .1f; double c = Clock(); Crowd.Publish(Host); Crowd.PublishOther(); Step(c, "crowd"); } Part(0); double h = Clock(); Host.Pump(now); Step(h, "host"); Part(1); }
             var g = GameRoot.Mode as GuestMode; if (_entered && g != null) Myself(g, dt); double m = Clock(); Me.Pump(now); Step(m, "me"); if (Me == null) return; Part(2); CostNet += _watch.Elapsed.TotalMilliseconds;
             if (Me.State == ClientState.Ended) { LastWhy = Why = Me.Message == "" ? "The game together is over" : Me.Message; bool inside = _entered; Stop(); if (inside) GameRoot.Go("MenuMode"); return; }
-            if (_entered) { decimal owed = 0; foreach (var t in _list) { t.Tick(dt); owed += t.Waiting; } TeamPot.Tick(dt); decimal d = Session.ToBet + owed - Me.Balance; if (d != 0) Me.ReportMoney(d); TeamPot.After(); GuestMob.FarTick(dt); Part(3); if ((_slow -= dt) < 0) { _slow = .25f; double w = Clock(); Seats(); Step(w, "seats"); } Part(4); }
+            if (_entered) { decimal owed = 0; foreach (var t in _list) { t.Tick(dt); owed += t.Waiting; } Gifts.Tick(dt); TeamPot.Tick(dt); decimal d = Session.ToBet + owed - Me.Balance; if (d != 0) Me.ReportMoney(d); TeamPot.After(); GuestMob.FarTick(dt); Watched.Tick(dt); Part(3); if ((_slow -= dt) < 0) { _slow = .25f; double w = Clock(); Seats(); Step(w, "seats"); } Part(4); }
             _watch.Stop(); double ms = _watch.Elapsed.TotalMilliseconds - _own; Spike(ms, "net"); Cost += ms; CostWorst = Math.Max(CostWorst, ms); Frames++; if (_entered) { double was = Actors.Cost; Actors.Tick(dt); Spike(Actors.Cost - was, "people"); }
         }
 

@@ -57,7 +57,8 @@ namespace Casino.Net
         internal abstract void Check();
         /// <summary>The player gets up. True when nothing of theirs is left on the table; false keeps the seat until the round is over.</summary>
         internal abstract bool TakeOff(Seat s);
-        internal virtual void SatDown(Seat s) { }
+        internal virtual void SatDown(Seat s) { } /// <summary>Why nobody can sit down on this free seat now, or null.</summary>
+        internal virtual string? Barred(int seat) => null;
         internal abstract void Describe(TableState t, int viewer);
         /// <summary>Something impossible happened: all stakes go back.</summary>
         internal abstract void Clear();
@@ -79,7 +80,7 @@ namespace Casino.Net
         internal bool Sees(int player) => Watchers.Contains(player) || Of(player) != null;
         internal string? Sit(int no, int player, string name, Account account)
         {
-            if (no < 0 || no >= Seats.Length) return "No such seat"; var s = Seats[no]; if (s.Taken) return "This seat is taken";
+            if (no < 0 || no >= Seats.Length) return "No such seat"; var s = Seats[no]; if (s.Taken) return "This seat is taken"; if (Barred(no) is { } why) return why;
             s.Player = player; s.Name = name; s.Account = account; s.Away = s.Leaving = s.Ready = false; s.Held = s.Staked = s.Returned = 0; s.Bets.Clear(); s.Numbers = new List<int>(); s.Did = 0; s.DidAmount = 0; Dirty = SeatsDirty = true; SatDown(s); return null;
         }
         internal void GetUp(Seat s) { s.Leaving = true; Dirty = SeatsDirty = true; if (TakeOff(s)) Free(s); }

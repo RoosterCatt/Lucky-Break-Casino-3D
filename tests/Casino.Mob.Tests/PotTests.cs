@@ -61,7 +61,7 @@ public class PotTests
                 int p = r.Next(1, 6); string t = "t" + r.Next(2); decimal cents = r.Next(1, r.Next(2) == 0 ? 50 : 500_000) / 100m; decimal have = open.GetValueOrDefault((p, t));
                 switch (r.Next(9))
                 {
-                    case 0: if (wallet[p] >= cents && b.Join(p, "P", cents).Ok) wallet[p] -= cents; break;
+                    case 0: if (r.Next(3) == 0) cents = 0; if (wallet[p] >= cents && b.Join(p, "P", cents).Ok) wallet[p] -= cents; break;
                     case 1: if (r.Next(3) == 0) b.Leave(p); break;
                     case 2 or 3 or 4: { decimal free = b.Free; bool ok = b.Hold(p, t, cents); Assert.Equal(b.Has(p) && cents <= free, ok); if (ok) { Assert.True(cents <= free); open[(p, t)] = have + cents; } break; }
                     case 5: if (have > 0) { decimal back = Math.Min(have, cents); Assert.True(b.Hold(p, t, -back)); open[(p, t)] = have - back; } break;

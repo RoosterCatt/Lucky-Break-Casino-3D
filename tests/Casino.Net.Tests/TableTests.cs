@@ -40,7 +40,7 @@ public abstract class Soak
         }
         for (int i = 0; i < 4000 && h.All.Any(c => h.Host.AccountOf(c.Id)!.OnTables > 0); i++) { foreach (var c in h.All) if (i % 40 == 0) { c.ClearBets(id); c.GetUp(id); } h.Step(.5); }
         h.For(1); foreach (var c in h.All) { var a = h.Host.AccountOf(c.Id)!; Assert.Equal(0, a.OnTables); Assert.Equal(wallet[c.Id], a.Balance); Assert.Equal(wallet[c.Id], c.Balance); }
-        Assert.Empty(h.Failed); Assert.True(settled > rounds / 2, "only " + settled + " bookings"); Assert.True(paidOut > 0); if (t.Kind >= TableKind.Blackjack) Assert.True(hidden > 200, "hidden cards tried: " + hidden); if (id == "pvp") foreach (var x in perRound) Assert.Equal(0, x.Value);
+        Assert.Empty(h.Failed); Assert.True(settled > rounds / 2, "only " + settled + " bookings"); Assert.True(paidOut > 0); if (t.Kind >= TableKind.Blackjack && t.Kind != TableKind.Race) Assert.True(hidden > 200, "hidden cards tried: " + hidden); if (id == "pvp") foreach (var x in perRound) Assert.Equal(0, x.Value);
         _out.WriteLine($"MEASURED {id}: {t.Round} rounds, {players} players, {settled} bookings, staked {put}, returned {back} ({(put == 0 ? 0 : back / put):P1}), {no} refused wishes, {hidden} hidden cards tried, {steps} steps, {w.ElapsedMilliseconds} ms");
     }
 
@@ -60,6 +60,11 @@ public abstract class Soak
                         Assert.Equal(s.Bets.Sum(b => b.Amount), s.Staked); Assert.Equal(back, s.Returned); break;
                     }
                 case TableKind.MoneyWheel: { int landed = t.History[^1]; Assert.Equal(s.Bets.Where(b => b.A == landed).Sum(b => b.Amount * (new[] { 1, 2, 5, 10, 20, 40, 40 }[landed] + 1)), s.Returned); break; }
+                case TableKind.Race:
+                    {
+                        int one = t.Numbers[0], two = t.Numbers[1]; Assert.Equal(7, t.Numbers.Count); Assert.Equal(6, t.Numbers.Take(6).Distinct().Count()); decimal back = 0; string pair = Math.Min(one, two) + "" + Math.Max(one, two); var pays = "01:4 02:5 03:8 04:12 05:16 12:8 13:12 14:19 15:25 23:16 24:24 25:31 34:35 35:45 45:68".Split(' ').Select(x => x.Split(':')).ToList();
+                        foreach (var b in s.Bets) back += b.A == 0 ? b.B == one ? b.Amount * (new[] { 2, 3, 4, 6, 9, 12 }[one] + 1) : 0 : pays[b.B][0] == pair ? b.Amount * (int.Parse(pays[b.B][1]) + 1) : 0; Assert.Equal(back, s.Returned); break;
+                    }
                 case TableKind.Baccarat:
                     {
                         int V(List<int> l) => l.Sum(c => c % 13 == 12 ? 1 : c % 13 >= 8 ? 0 : c % 13 + 2) % 10; int p = V(t.Board), k = V(t.Dealer); decimal back = 0;
@@ -86,6 +91,7 @@ public class SoakBingo : Soak { public SoakBingo(ITestOutputHelper o) : base(o) 
 public class SoakBlackjack : Soak { public SoakBlackjack(ITestOutputHelper o) : base(o) { } [Fact] public void Many_rounds() => Run("blackjack", 7, 600, 7); }
 public class SoakSingleDeck : Soak { public SoakSingleDeck(ITestOutputHelper o) : base(o) { } [Fact] public void Many_rounds() => Run("single", 5, 500, 8); }
 public class SoakUltimate : Soak { public SoakUltimate(ITestOutputHelper o) : base(o) { } [Fact] public void Many_rounds() => Run("ultimate", 6, 350, 9); }
+public class SoakRace : Soak { public SoakRace(ITestOutputHelper o) : base(o) { } [Fact] public void Many_rounds() => Run("race", 6, 600, 21); }
 public class SoakHoldem : Soak { public SoakHoldem(ITestOutputHelper o) : base(o) { } [Fact] public void Many_rounds() => Run("holdem", 4, 350, 10); }
 public class SoakHoldemWithoutBots : Soak { public SoakHoldemWithoutBots(ITestOutputHelper o) : base(o) { } [Fact] public void Many_rounds() => Run("pvp", 5, 400, 11); }
 public class SoakPazaak : Soak { public SoakPazaak(ITestOutputHelper o) : base(o) { } [Fact] public void Many_rounds() => Run("pazaak", 3, 150, 12); }

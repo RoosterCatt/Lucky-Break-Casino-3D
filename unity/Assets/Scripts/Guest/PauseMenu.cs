@@ -88,6 +88,8 @@ namespace Lbc
         private static readonly Dictionary<string, string> Text = new Dictionary<string, string>
         {
             ["blackjack"] = "Get closer to 21 than the dealer without going over.\nPictures count 10, an ace 1 or 11. An ace with a ten is a blackjack.\nHit takes a card, stand keeps what you have.\nDouble: twice the bet for exactly one more card.\nSplit: two equal cards become two hands.",
+            ["threecard"] = "You and the dealer get three cards each.\nPlay: a second bet as high as the ante. Fold: the ante is lost.\nThe dealer needs a queen or better, or only the ante pays.\nA straight beats a flush here. Pair Plus pays for your hand alone.",
+            ["race"] = "Six horses, two times round.\nWin: your horse comes in first.\nFirst two: your two horses come in first and second, in any order.\nThe board shows what each bet pays. Rare ones pay more.",
             ["ultimate"] = "You play your best five of seven cards against the dealer.\nAnte and blind are equal bets. Raise once: 4x or 3x before the flop,\n2x after it, 1x at the end.\nThe blind pays extra from a straight on. Trips pays for your hand alone.",
             ["baccarat"] = "Bet on the player, the banker or a tie.\nThe hand closest to 9 wins. Tens and pictures count 0;\nof a sum like 15 only the 5 counts.\nThe third card follows fixed rules. You only choose the bet.",
             ["roulette"] = "Put chips on numbers or groups of numbers, then spin.\nThe fewer numbers a bet covers, the more it pays.\nPoint at a place on the table to see what it is.",

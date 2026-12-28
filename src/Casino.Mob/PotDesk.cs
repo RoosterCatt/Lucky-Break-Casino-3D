@@ -58,11 +58,11 @@ public sealed class PotHand(int me, Action<decimal> pay)
     private decimal _lying, _own; private bool _saysIn;
 
     public void Carry(int level) { Level = Math.Max(0, Math.Min(3, level)); _again = 0; }
-    /// <summary>The caller takes the money out of the own wallet right after this.</summary>
+    /// <summary>The caller takes the money out of the own wallet right after this. Nothing is allowed too, the first time: whoever has no money plays with what the others leave free.</summary>
     public bool Join(string name, decimal amount)
     {
-        amount = PotText.Cents(amount); if (!Page.On || Page.Closing || Leaving || amount <= 0 || amount > TeamBankroll.Most) return false;
-        Add('J', amount, PotText.Clean(name)); In = true; return true;
+        amount = PotText.Cents(amount); if (!Page.On || Page.Closing || Leaving || amount < 0 || amount == 0 && In || amount > TeamBankroll.Most) return false;
+        if (amount == 0) Level = 2; /* the own part would be nothing */ Add('J', amount, PotText.Clean(name)); In = true; return true;
     }
     /// <summary>A round with the chips in the hand. Parts of a cent stay with the house. False: more was lost than was in the hand, a mistake of ours.</summary>
     public bool Round(decimal staked, decimal returned)
@@ -175,7 +175,7 @@ public sealed class PotDesk
             var x = f[i].Split('|'); int n = PotText.I(x[0]); if (n != r.Done + 1) continue; r.Done = n; decimal a = PotText.D(x[2]); Changes++; if (x[1] is "J" or "G") r.Got.Add((n, a));
             switch (x[1])
             {
-                case "J": if (_closing || a <= 0 || !Pot.Join(player, x[3], a).Ok) Pay(r, a); break;
+                case "J": if (_closing || a < 0 || !Pot.Join(player, x[3], a).Ok) Pay(r, a); break;
                 case "T": if (a > 0 && !r.Leaving && r.Seize == r.SeizeDone) { r.Want = a; r.WantFor = 0; } break;
                 case "G": if (!Pot.Hold(player, TeamBankroll.Hand, -a)) Bad($"{player} gives {a}, has {Pot.HandOf(player)}"); break;
                 case "R": try { Pot.Play(player, Math.Max(0, -a), Math.Max(0, a)); } catch (InvalidOperationException) { Bad($"{player} played {a}, has {Pot.HandOf(player)}"); } break;

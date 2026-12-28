@@ -17,8 +17,8 @@ namespace Lbc
         public static Transform House => Plan(Now)?.Model.transform ?? Stage.Hall.transform; public static int HighestBet(Plot p) => Plan(World.FloorOf(p.Pos.x) + 1)?.maxBet ?? 500;
         /// <summary>The same for a betting place; 0 = no limit of its own.</summary>
         public static decimal BetLimit(Station s) => s.Plot.kind == "scoundrel" || s.Plot.kind == "pazaak" ? 0 : HighestBet(s.Plot);
-        /// <summary>Green cloth is midnight blue on the upper floors, blue cloth violet. As bright as before, so that lines and numbers stay readable.</summary>
-        public static Color Cloth(Plot p, Color c) { if (World.FloorOf(p.Pos.x) == 0) return c; Color.RGBToHSV(c, out float h, out float s, out float v); var n = Color.HSVToRGB(h > .52f ? .74f : .635f, Mathf.Min(1, s * .9f), v); n.a = c.a; return n; }
+        /// <summary>Every upper floor has its own cloth, written in its plan: midnight blue in the lounge, deep teal in the gallery. As bright as before, so that lines and numbers stay readable.</summary>
+        public static Color Cloth(Plot p, Color c) { var on = Plan(World.FloorOf(p.Pos.x) + 1); if (on == null) return c; Color.RGBToHSV(c, out float h, out float s, out float v); var n = Color.HSVToRGB(on.cloth[h > .52f ? 1 : 0], Mathf.Min(1, s * .9f), v); n.a = c.a; return n; }
         /// <summary>Where the guests of this floor come and go.</summary>
         public static Vector3 Door { get { if (Now == 1) { var e = World.Points.exit.Pos; e.y = 0; return e; } var q = Plan(Now).spawn.Pos; q.y = 0; return q; } }
         /// <summary>Upstairs people dress for the evening: black, midnight, wine, bottle green, silver. Null on the ground floor: as always.</summary>
@@ -41,9 +41,24 @@ namespace Lbc
         private static void Write(SaveSlot s) { if (s == Session.Slot && _rules != null) s.State["floors"] = _rules.Best.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";" + Now; }
         public static void Exit()
         {
-            if (_g == null) return; FarExit(); Saves.Saving -= Write; Saves.Loaded -= Loaded; _slip = null; if (Session.Slot != null) Write(Session.Slot); _work = null; foreach (var p in _plans.ToList()) Close(p); World.Points.bar = _hallBar; Now = 1; _lifts.Clear(); if (_root != null) UnityEngine.Object.Destroy(_root.gameObject); _doorman = _barman = _pianist = null; _g = null; _rules = null; _ride = 0; LiftSound.Stop(); GameRoot.Regrid();
+            if (_g == null) return; FarExit(); Saves.Saving -= Write; Saves.Loaded -= Loaded; _slip = null; if (Session.Slot != null) Write(Session.Slot); _work = null; bool upper = _plans.Count > 0; foreach (var p in _plans.ToList()) Close(p); if (upper) Resources.UnloadUnusedAssets(); /* felts and screens of the tables upstairs */ World.Points.bar = _hallBar; Now = 1; _lifts.Clear(); if (_root != null) UnityEngine.Object.Destroy(_root.gameObject); _doorman = _barman = _pianist = null; _g = null; _rules = null; _ride = 0; LiftSound.Stop(); GameRoot.Regrid();
         }
-        private static void Close(UpperFloor p) { foreach (var s in p.Tables) { GameRoot.Stations.Remove(s); UnityEngine.Object.Destroy(s.Root.gameObject); } World.Remove(p); if (p.Lamps != null) UnityEngine.Object.Destroy(p.Lamps.gameObject); UnityEngine.Object.Destroy(p.Model); _plans.Remove(p); _lifts.RemoveAll(l => l.Floor == p.floor); }
+        /// <summary>How many people a floor has.</summary>
+        private static int People(int floor) => Mathf.RoundToInt((Plan(floor)?.people ?? (floor > 1 ? 60 : 38)) * Options.People);
+        /// <summary>Barman and pianist of the floor one comes to. Those of the floor before go.</summary>
+        private static void House2(UpperFloor up)
+        {
+            if (_staffOf == up.floor && _barman != null) return; _staffOf = up.floor; _barman?.Remove(); _pianist?.Remove(); _pianist = null; bool two = up.floor == 2; _barman = Person.Make(two ? "person_bartender" : "person_dealer2", _root, up.bar.Clerk, 90, 20 + up.floor); _barman.Pose = Pose.Serve; if (up.piano == null || up.piano.z == 0) return;
+            _pianist = Person.Make(two ? "person_man5" : "person_woman2", _root, up.piano.Pos, -up.piano.yaw, 77, two ? Pal.Hex("#0F0F12") : Pal.Hex("#5A1420"), Pal.Hex("#0F0F12")); _pianist.SeatHeight = .48f; _pianist.Pose = Pose.Sit;
+        }
+        private static int _staffOf;
+        /// <summary>One table a picture, then the walls, then the memory. The loader fetches the house again on the next ride.</summary>
+        private static IEnumerator<string> TakeDown(UpperFloor p)
+        {
+            foreach (var s in p.Tables.ToList()) { GameRoot.Stations.Remove(s); p.Tables.Remove(s); Crowd.Forget(s); UnityEngine.Object.Destroy(s.Root.gameObject); yield return "table"; }
+            foreach (var l in _lifts.Where(l => l.Floor == p.floor)) UnityEngine.Object.Destroy(l.Root.gameObject); Close(p); Kit.Forget("floor" + p.floor); yield return "house"; GameRoot.Regrid(); yield return "ways"; var free = Resources.UnloadUnusedAssets(); while (!free.isDone && _ride > 0 /* Jump does all in one picture: it would never be done */) yield return "memory";
+        }
+        private static void Close(UpperFloor p) { foreach (var s in p.Tables) { GameRoot.Stations.Remove(s); Crowd.Forget(s); UnityEngine.Object.Destroy(s.Root.gameObject); } Kit.ForgetPads(); World.Remove(p); if (p.Lamps != null) UnityEngine.Object.Destroy(p.Lamps.gameObject); UnityEngine.Object.Destroy(p.Model); _plans.Remove(p); _lifts.RemoveAll(l => l.Floor == p.floor); }
 
         // ---- loading, one small step a picture
 
@@ -63,18 +78,20 @@ namespace Lbc
                 if (!Kit.Loaded(name) && !(_ride == 0 && !only && Kit.Has(name)) /* a saved game upstairs: at once. Waiting for the loader in one go would never end */) { var ask = Resources.LoadAsync<GameObject>("models/" + name); while (!ask.isDone && !_rush) yield return 0; /* in a rush .asset waits for the loader */ Kit.Known(name, ask.asset as GameObject); }
                 w.Restart(); f.Model = Kit.Model(name, null, new Vector3(-(floor - 1) * World.Apart, 0, 0)); Note("house"); yield return 0; w.Restart(); Stage.Dress(f.Model); f.Lamps = new GameObject("Lamps " + name).transform; f.Lamps.SetParent(Stage.LampRoot); Stage.Lamps(f.Lamps, f.lights); Note("lamps"); yield return 0;
                 while (!think.IsCompleted) yield return 0; if (think.IsFaulted) throw think.Exception; w.Restart(); World.Add(f); _plans.Add(f); Make(floor, f.lift.Pos, -f.lift.yaw); Note("walls"); yield return 0;
-                foreach (var p in f.plots) { w.Restart(); Station.InHalves = true; Station s; try { s = GameRoot.BuildStation(p); } finally { Station.InHalves = false; } if (s?.Rest != null) { f.Tables.Add(s); GameRoot.Stations.Remove(s); /* nobody sees half a table */ Note(p.id); yield return 0; w.Restart(); try { s.Rest(); } finally { s.Rest = null; GameRoot.Stations.Add(s); } } if (s != null) { if (!f.Tables.Contains(s)) f.Tables.Add(s); foreach (var c in s.Chairs) if (c != null) Kit.Tint(c.gameObject, "tint_primary", Pal.Hex("#16284A")); } Note(p.id); yield return 0; }
+                foreach (var p in f.plots) { w.Restart(); Station.InHalves = true; Station s; try { s = GameRoot.BuildStation(p); } finally { Station.InHalves = false; } if (s?.Rest != null) { f.Tables.Add(s); GameRoot.Stations.Remove(s); /* nobody sees half a table */ Note(p.id); yield return 0; w.Restart(); try { s.Rest(); } finally { s.Rest = null; GameRoot.Stations.Add(s); } } if (s != null) { if (!f.Tables.Contains(s)) f.Tables.Add(s); foreach (var c in s.Chairs) if (c != null) Kit.Tint(c.gameObject, "tint_primary", Pal.Hex(f.chairs)); } Note(p.id); yield return 0; }
                 w.Restart(); GameRoot.Regrid(); Friends.FloorTables(); Note("ways"); yield return 0;
             }
             if (only) yield break;
             // everything stands: the cabin changes the floor behind shut doors, and the people of the new floor take their places
             while (_ride > 0 && _ride < 1.6f) yield return 0;
             w.Restart(); var from = _lifts.First(l => l.Floor == Now); var to = _lifts.First(l => l.Floor == floor); var at = _g.Feet; if (_ride > 0) { float yaw = _g.Yaw - from.Root.eulerAngles.y + to.Root.eulerAngles.y; at = to.Root.TransformPoint(from.In(at)); Now = floor; _g.Set(at, yaw); } else { Now = floor; var sp = Plan(floor)?.spawn; _g.Put(sp != null ? sp.Pos : new Vector3(22.6f, 0, 13), sp != null ? 0 : -90); }
-            _moved = true; HouseRules.Arrived(Now); var up = Plan(Now); var dark = new List<Renderer>(); if (_ride > 0 && up != null && !up.Seen) { foreach (var p in new[] { up.Model.transform }.Concat(up.Tables.Select(s => s.Root))) dark.AddRange(p.GetComponentsInChildren<Renderer>().Where(r => !r.forceRenderingOff)); foreach (var r in dark) r.forceRenderingOff = true; } World.Points.bar = up?.bar ?? _hallBar; if (up != null) { if (_barman == null) { _barman = Person.Make("person_bartender", _root, up.bar.Clerk, 90, 23); _barman.Pose = Pose.Serve; if (up.piano?.z != 0 && up.piano != null) { _pianist = Person.Make("person_man5", _root, up.piano.Pos, -up.piano.yaw, 77, Pal.Hex("#0F0F12"), Pal.Hex("#0F0F12")); _pianist.SeatHeight = .48f; _pianist.Pose = Pose.Sit; } } } Note("move"); yield return 0;
+            _moved = true; HouseRules.Arrived(Now); var up = Plan(Now); var dark = new List<Renderer>(); if (_ride > 0 && up != null && !up.Seen) { foreach (var p in new[] { up.Model.transform }.Concat(up.Tables.Select(s => s.Root))) dark.AddRange(p.GetComponentsInChildren<Renderer>().Where(r => !r.forceRenderingOff)); foreach (var r in dark) r.forceRenderingOff = true; } World.Points.bar = up?.bar ?? _hallBar; if (up != null) House2(up); Note("move"); yield return 0;
             // the first picture of a new floor sends every mesh and picture to the graphics card: a few things a frame, still behind shut doors
             for (int i = 0; i < dark.Count;) { w.Restart(); for (int end = Mathf.Min(dark.Count, i + Mathf.Max(6, dark.Count / 60)); i < end; i++) if (dark[i] != null) dark[i].forceRenderingOff = false; Note("draw " + i * 10 / dark.Count); yield return 0; } if (up != null) { up.Seen = true; Stage.FloorRooms(up.zones); yield return 0; }
-            w.Restart(); foreach (int part in Crowd.Ride(Mathf.RoundToInt((Now > 1 ? 60 : 38) * Options.People))) { Note("people " + part); yield return 0; w.Restart(); }
+            w.Restart(); foreach (int part in Crowd.Ride(People(Now))) { Note("people " + part); yield return 0; w.Restart(); }
             w.Restart(); GuestMob.OnFloor(); Note("eyes"); yield return 0;
+            // two upper floors at once cost too much memory: the one left behind is taken down, still behind shut doors. With friends all stay, their tables are played together
+            if (floor > 1 && !Friends.On) foreach (var old in _plans.Where(p => p.floor != floor).ToList()) { var t = TakeDown(old); while (true) { w.Restart(); if (!t.MoveNext()) break; Note("away " + t.Current); yield return 0; } }
             while (_ride > 0 && up != null && !Stage.RoomsReady) yield return 0; LoadTime = Time.realtimeSinceStartup - began;
         }
         /// <summary>An older save was loaded while playing: its floor, its money.</summary>
@@ -115,7 +132,7 @@ namespace Lbc
         }
         /// <summary>The player has earned this floor, whether the lift goes right now or not.</summary>
         public static bool Earned(int floor) => _g != null && _rules != null && _rules.Open(floor);
-        private static bool Best2() { for (int f = 2; f <= 2; f++) if (_rules.Why(f) == "") return true; return false; }
+        private static bool Best2() { for (int f = 2; f <= HouseRules.Built; f++) if (_rules.Why(f) == "") return true; return false; }
 
         /// <summary>What the lift offers to somebody who stands before or in it. True: nothing else is asked here.</summary>
         public static bool Offer(Ui ui)

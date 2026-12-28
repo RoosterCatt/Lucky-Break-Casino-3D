@@ -2398,7 +2398,8 @@
 "yaw": 180,
 "variant": 1,
 "extra": true
-}
+},
+    { "id": "f2-threecard-1", "kind": "threecard", "x": 8.2, "z": 1.9, "yaw": 0, "variant": 0, "extra": true }
 ],
 "lights": [
 {

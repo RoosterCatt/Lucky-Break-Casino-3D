@@ -11,7 +11,7 @@ namespace Lbc.Games
 {
     /// <summary>Ultimate Texas Hold'em against the dealer: ante and blind, the trips side bet, one raise at most (4x, 3x, 2x or 1x).</summary>
     [Game("ultimate", "Ultimate Texas Hold'em")]
-    public sealed class Ultimate : Station
+    public sealed class Ultimate : Station, IWatched
     {
         private const float DealerZ = .30f, BoardZ = .105f, HandZ = -.095f, BetZ = -.265f, PlayZ = -.385f, AnteX = -.065f, BlindX = .065f, TripsX = -.21f, Gap = .103f; private int MaxAnte => Floors.HighestBet(Plot);
 
@@ -96,8 +96,16 @@ namespace Lbc.Games
         private void Deal()
         {
             decimal ante = _ante.Amount, trips = _trips.Amount; if (_open || ante <= 0 || ante * 6 + trips > Session.ToBet) return;
-            _bets.Remember(); Tidy(); _open = true; _hurry = false; _game = new UltimateHoldem(); _game.PlaceBets(ante, trips, _rig ?? Rng); _rig = null; if (trips > 0) _sides++; Run(Opening(_gen));
+            _bets.Remember(); Tidy(); _open = true; _hurry = false; _game = new UltimateHoldem(); Watched.New(this); _game.PlaceBets(ante, trips, _rig ?? Watched.Rng(this)); _rig = null; Watched.Did(this, "b;" + PlayerSeat + ";" + ante.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";" + trips.ToString(System.Globalization.CultureInfo.InvariantCulture)); if (trips > 0) _sides++; Run(Opening(_gen));
         }
+
+        // ---- a friend plays, see Net\Watched.cs
+        public IEnumerator Again(string step)
+        {
+            var p = step.Split(';'); if (p[0] == "c") return Choosing(int.Parse(p[1]), _gen); decimal M(string t) => decimal.Parse(t, System.Globalization.CultureInfo.InvariantCulture);
+            Abandon(); int mine = PlayerSeat; PlayerSeat = int.Parse(p[1]); OnSit(); PlayerSeat = mine; _bets.Put(_ante, M(p[2])); _bets.Put(_blind, M(p[2])); _bets.Put(_trips, M(p[3])); _open = true; _game.PlaceBets(M(p[2]), M(p[3]), Watched.Rng(this)); return Opening(_gen);
+        }
+        public void AgainEnd() => Abandon();
 
         private IEnumerator Opening(int gen)
         {
@@ -127,7 +135,7 @@ namespace Lbc.Games
         }
 
         /// <summary>Check (multiple 0), raise by that multiple, or fold (-1).</summary>
-        private void Choose(int multiple) { _hurry = false; Run(Choosing(multiple, _gen)); }
+        private void Choose(int multiple) { _hurry = false; Watched.Did(this, "c;" + multiple); Run(Choosing(multiple, _gen)); }
         private IEnumerator Choosing(int multiple, int gen)
         {
             if (multiple == 0)

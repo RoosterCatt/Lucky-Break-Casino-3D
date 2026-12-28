@@ -21,6 +21,8 @@ namespace Lbc
         public Plot Plot; public string Title; public Transform Root;
         public bool Seated { get; private set; } /// <summary>Set while friends play here together: the host decides, see Net\Shared.cs. null in single player.</summary>
         public Shared Net;
+        /// <summary>A friend plays here and the round is only played again for me to look at, see Net\Watched.cs. No money of mine is in it.</summary>
+        internal bool Far; internal Action Replay(IEnumerator e) { var s = Start(e); return s.Clear; }
         /// <summary>True for tests: waiting takes almost no time.</summary>
         public static bool Fast;
         protected IRng Rng => Session.Rng;
@@ -51,11 +53,11 @@ namespace Lbc
         public int Rounds { get; private set; }
 
         /// <summary>The player's money in the running round. It is lost when the game is closed in the middle of it; 0 when the player may get up.</summary>
-        public decimal Risk { get { if (CanLeave) { _booked = false; return 0; } return _booked && !BetsStay ? 0 : AtRisk; } } private bool _booked;
+        public decimal Risk { get { if (Far) return 0; if (CanLeave) { _booked = false; return 0; } return _booked && !BetsStay ? 0 : AtRisk; } } private bool _booked;
         protected virtual decimal AtRisk => 0; /// <summary>Bets of a finished round stay on the table and go on working (craps).</summary>
         protected virtual bool BetsStay => false; /// <summary>Chips put down before the round starts; they can still be taken back.</summary>
         protected virtual decimal Laid => 0; /// <summary>Everything of the player that lies on this table now. The money box shows it beside what is free.</summary>
-        public decimal OnTable { get { decimal r = Risk; return r > 0 ? r : _booked ? 0 : Laid; } } /// <summary>Upper edge for speech and answers at the top of the screen while the player sits here: below the game's own box.</summary>
+        public decimal OnTable { get { if (Far) return 0; decimal r = Risk; return r > 0 ? r : _booked ? 0 : Laid; } } /// <summary>Upper edge for speech and answers at the top of the screen while the player sits here: below the game's own box.</summary>
         public virtual float TalkTop => 22;
         /// <summary>Nobody can sit down here for so many seconds, and why.</summary>
         public float Shut; public string ShutWhy = "";
@@ -153,7 +155,7 @@ namespace Lbc
         /// <summary>Money the player can still bet when "onTable" already lies there.</summary>
         protected static decimal CanBet(decimal onTable) => Math.Max(0, Session.ToBet - onTable);
         /// <summary>Books a finished round, plays the right sound and shows the win. Call exactly once per round.</summary>
-        protected void Finish(decimal staked, decimal returned, bool special = false, bool quiet = false) { Rounds++; _booked = true; if (Net != null) { Net.Finished(special); return; } Session.Round(staked, returned, special); if (!quiet) Hud.Result(staked, returned, special); }
+        protected void Finish(decimal staked, decimal returned, bool special = false, bool quiet = false) { if (Far) { Watched.Result(this, returned - staked); return; } Rounds++; _booked = true; if (Net != null) { Net.Finished(special); return; } Session.Round(staked, returned, special); if (!quiet) Hud.Result(staked, returned, special); }
 
         // ---- helpers
 

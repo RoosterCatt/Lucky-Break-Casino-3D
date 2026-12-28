@@ -12,7 +12,7 @@ namespace Lbc
 {
     /// <summary>
     /// Floors with friends. The host decides about every ride and keeps the people of each floor on which somebody is: Crowd's static state is one floor,
-    /// the other one lies in Crowd.Kept and is swapped in for its turn. A friend loads only the own floor. See docs\friends.md.
+    /// each other one lies in a Crowd.Kept and is swapped in for its turn. A friend loads only the own floor. See docs\friends.md.
     /// </summary>
     public static partial class Floors
     {
@@ -75,9 +75,13 @@ namespace Lbc
             if (_ride == 0 || _for != null || _people != null)
             {
                 if (_for != null) { if (Advance(ref _for)) return; } else if (_people != null) { if (Advance(ref _people)) return; }
-                else { int want = 0; for (int f = 1; f <= HouseRules.Built; f++) if (f != Now && FriendOn(f)) { want = f; break; } if (want == 0) { if (Crowd.OtherFloor != 0 && (_idle += dt) > 20) { _idle = 0; _people = Crowd.EndOther().GetEnumerator(); } } else { _idle = 0; if (want > 1 && Plan(want) == null) _for = Load(want, true); else if (Crowd.OtherFloor != want) { if (Crowd.OtherFloor != 0) _people = Crowd.EndOther().GetEnumerator(); else _people = Crowd.BeginOther(want, Mathf.RoundToInt((want > 1 ? 60 : 38) * Options.People)).GetEnumerator(); } } }
+                else
+                {
+                    int want = 0, empty = 0; for (int f = HouseRules.Built; f > 0; f--) if (f != Now) { bool friend = FriendOn(f), has = Crowd.Keeps(f); if (friend && (!has || f > 1 && Plan(f) == null)) want = f; if (!friend && has) empty = f; }
+                    if (want > 1 && Plan(want) == null) _for = Load(want, true); else if (want > 0) _people = Crowd.BeginOther(want, People(want)).GetEnumerator(); else if (empty == 0) _idle = 0; else if ((_idle += dt) > 20) { _idle = 0; _people = Crowd.EndOther(empty).GetEnumerator(); }
+                }
             }
-            if (Crowd.OtherFloor == 0) return; double t = Time.realtimeSinceStartupAsDouble; Crowd.TickOther(dt); if (_people == null) GuestMob.EyesOn(Crowd.OtherFloor); double ms = (Time.realtimeSinceStartupAsDouble - t) * 1000; OtherMs += ms; OtherWorst = Math.Max(OtherWorst, ms); OtherFrames++;
+            if (Crowd.OtherFloor == 0) return; double t = Time.realtimeSinceStartupAsDouble; Crowd.TickOther(dt); if (_people == null) GuestMob.EyesOn(); double ms = (Time.realtimeSinceStartupAsDouble - t) * 1000; OtherMs += ms; OtherWorst = Math.Max(OtherWorst, ms); OtherFrames++;
         }
         private static bool Advance(ref IEnumerator<int> work) { try { if (!work.MoveNext()) work = null; } catch (Exception e) { Debug.LogException(e); work = null; } return work != null; }
         /// <summary>Who is where. A ride that was given but did not happen (a lost connection), or a friend who left the house from upstairs, is put right after a while.</summary>
@@ -88,34 +92,37 @@ namespace Lbc
                 if (p.Id == Mayhem.Local) continue; if (!_on.ContainsKey(p.Id)) _on[p.Id] = 1; if (p.Away || !_farHost.Where(p.Id, out var s)) continue; int real = s.X > World.Apart ? 1 : World.FloorOf(s.X) + 1; /* the places outside stand far to the east */ if (real == _on[p.Id]) { _odd[p.Id] = 0; continue; } _odd.TryGetValue(p.Id, out float t); _odd[p.Id] = t += dt; if (t < (real == 1 && GuestMob.Outside(p.Id) ? 1 : 25)) continue; _odd[p.Id] = 0; _on[p.Id] = Mathf.Min(real, HouseRules.Built); HouseRules.FarStands(p.Id, _on[p.Id]); Lbc.Guards.FarOnFloor(p.Id, _on[p.Id]);
             }
         }
-        private static void FarExit() { if (_farLine != null) _farLine.Told -= FarTold; if (_farHost != null) _farHost.Wished -= FarHeard; _farLine = null; _farHost = null; _for = _people = null; _on.Clear(); _owns.Clear(); _odd.Clear(); _told2 = _granted = _asked2 = 0; FarOpen = 1; foreach (var _ in Crowd.EndOther()) { } }
+        private static void FarExit() { if (_farLine != null) _farLine.Told -= FarTold; if (_farHost != null) _farHost.Wished -= FarHeard; _farLine = null; _farHost = null; _for = _people = null; _on.Clear(); _owns.Clear(); _odd.Clear(); _told2 = _granted = _asked2 = 0; FarOpen = 1; foreach (int f in Crowd.OtherFloors) foreach (var _ in Crowd.EndOther(f)) { } }
     }
 
     public static partial class Crowd
     {
         /// <summary>Everything Crowd knows about one floor.</summary>
         private sealed class Kept { public List<Member> All = new List<Member>(); public List<Spot> Spots = new List<Spot>(), K1 = new List<Spot>(), K2 = new List<Spot>(); public Dictionary<Station, List<Spot>> Tables = new Dictionary<Station, List<Spot>>(); public List<Tables> Shows = new List<Tables>(); public Dictionary<Member, int> Sent = new Dictionary<Member, int>(); public Transform Root; public System.Random R = new System.Random(3); public int Made, Evening; public Vector3 Player, PlayerV; public bool Walks; public Surface Top; public Member Nobody; public object SentTo; public Station Table; public Vector3 Bar; }
-        private static Kept _kept2; private static bool _away2; private static float _owed;
-        /// <summary>Host: the second floor that has people, 0 = none.</summary>
-        internal static int OtherFloor { get; private set; }
-        private static void Swap()
+        private static readonly Dictionary<int, Kept> _more = new Dictionary<int, Kept>(); private static int _lentTo; private static float _owed;
+        /// <summary>Host: the lowest other floor that has people, 0 = none.</summary>
+        internal static int OtherFloor => _more.Count == 0 ? 0 : _more.Keys.Min();
+        internal static void Forget(Station s) => _tops.Remove(s);
+        internal static List<int> OtherFloors => _more.Keys.OrderBy(f => f).ToList(); internal static bool Keeps(int floor) => _more.ContainsKey(floor);
+        private static void Swap(Kept k)
         {
-            var k = _kept2; (_all, k.All) = (k.All, _all); (_spots, k.Spots) = (k.Spots, _spots); (_kept, k.K1) = (k.K1, _kept); (_keep, k.K2) = (k.K2, _keep); (_tables, k.Tables) = (k.Tables, _tables); (_shows, k.Shows) = (k.Shows, _shows); (_sent, k.Sent) = (k.Sent, _sent); (_root, k.Root) = (k.Root, _root); (R, k.R) = (k.R, R); (_made, k.Made) = (k.Made, _made); (_evening, k.Evening) = (k.Evening, _evening);
+            (_all, k.All) = (k.All, _all); (_spots, k.Spots) = (k.Spots, _spots); (_kept, k.K1) = (k.K1, _kept); (_keep, k.K2) = (k.K2, _keep); (_tables, k.Tables) = (k.Tables, _tables); (_shows, k.Shows) = (k.Shows, _shows); (_sent, k.Sent) = (k.Sent, _sent); (_root, k.Root) = (k.Root, _root); (R, k.R) = (k.R, R); (_made, k.Made) = (k.Made, _made); (_evening, k.Evening) = (k.Evening, _evening);
             (_player, k.Player) = (k.Player, _player); (_playerV, k.PlayerV) = (k.PlayerV, _playerV); (_playerWalks, k.Walks) = (k.Walks, _playerWalks); (_hallTop, k.Top) = (k.Top, _hallTop); (_nobody, k.Nobody) = (k.Nobody, _nobody); (_sentTo, k.SentTo) = (k.SentTo, _sentTo); (Table, k.Table) = (k.Table, Table); _nearOld = true;
         }
         private static int _wasNow;
-        private static void Over() { Swap(); _away2 = true; _wasNow = Floors.Lend(OtherFloor); Table = null; } private static void Back() { Floors.Lend(_wasNow); _away2 = false; Swap(); }
+        private static void Over(int floor) { Swap(_more[floor]); _lentTo = floor; _wasNow = Floors.Lend(floor); Table = null; } private static void Back() { Floors.Lend(_wasNow); Swap(_more[_lentTo]); _lentTo = 0; }
         /// <summary>Does this with the people of the floor on which that place is.</summary>
-        internal static void AtFloor(Vector3 at, Action what) { bool there = OtherFloor != 0 && at.x < World.Apart && World.FloorOf(at.x) == OtherFloor - 1; if (OtherFloor == 0 || there == _away2) { what(); return; } if (there) { Over(); try { what(); } finally { Back(); } } else { Back(); try { what(); } finally { Over(); } } }
-        internal static void Elsewhere(Action what) { if (OtherFloor == 0 || _away2) return; Over(); try { what(); } finally { Back(); } }
+        internal static void AtFloor(Vector3 at, Action what) { int to = at.x < World.Apart ? World.FloorOf(at.x) + 1 : 0, was = _lentTo; if (!_more.ContainsKey(to)) to = 0; if (to == was) { what(); return; } if (was != 0) Back(); try { if (to != 0) Over(to); try { what(); } finally { if (to != 0) Back(); } } finally { if (was != 0) Over(was); } }
+        /// <summary>Does this once for each other floor.</summary>
+        internal static void Elsewhere(Action what) { if (_more.Count == 0 || _lentTo != 0) return; foreach (int f in OtherFloors) { Over(f); try { what(); } finally { Back(); } } }
         /// <summary>Every second picture: nobody at this computer sees them.</summary>
-        internal static void TickOther(float dt) { _owed += dt; if ((Time.frameCount & 1) == 0) return; dt = _owed; _owed = 0; Over(); try { Step(dt, new Vector3(0, 0, 999)); } finally { Back(); } }
-        internal static IEnumerable<int> BeginOther(int floor, int count) { _kept2 = new Kept(); OtherFloor = floor; Over(); var l = Begin(count).GetEnumerator(); Back(); while (true) { bool more; Over(); try { more = l.MoveNext(); } finally { Back(); } if (!more) yield break; yield return l.Current; } }
-        /// <summary>The people of the second floor go, a few a picture. The net hears of it from Publish.</summary>
-        internal static IEnumerable<int> EndOther()
+        internal static void TickOther(float dt) { _owed += dt; if ((Time.frameCount & 1) == 0) return; dt = _owed; _owed = 0; foreach (int f in OtherFloors) { Over(f); try { Step(dt, new Vector3(0, 0, 999)); } finally { Back(); } } }
+        internal static IEnumerable<int> BeginOther(int floor, int count) { _more[floor] = new Kept(); Over(floor); var l = Begin(count).GetEnumerator(); Back(); while (true) { bool more; if (!_more.ContainsKey(floor)) yield break; Over(floor); try { more = l.MoveNext(); } finally { Back(); } if (!more) yield break; yield return l.Current; } }
+        /// <summary>The people of another floor go, a few a picture. The net hears of it from Publish.</summary>
+        internal static IEnumerable<int> EndOther(int gone)
         {
-            if (OtherFloor == 0) yield break; while (_kept2.All.Count > 0) { Over(); try { for (int i = 0; i < 3 && _all.Count > 0; i++) { var g = _all[_all.Count - 1]; Leave(g); g.P.Remove(); _all.RemoveAt(_all.Count - 1); } } finally { Back(); } yield return 1; }
-            Over(); try { if (Friends.Host != null) Publish(Friends.Host); Stop(); } finally { Back(); } _kept2 = null; int gone = OtherFloor; OtherFloor = 0; GuestMob.EyesOff(gone);
+            while (_more.TryGetValue(gone, out var k) && k.All.Count > 0) { Over(gone); try { for (int i = 0; i < 3 && _all.Count > 0; i++) { var g = _all[_all.Count - 1]; Leave(g); g.P.Remove(); _all.RemoveAt(_all.Count - 1); } } finally { Back(); } yield return 1; }
+            if (!_more.ContainsKey(gone)) yield break; Over(gone); try { if (Friends.Host != null) Publish(Friends.Host); Stop(); } finally { Back(); } _more.Remove(gone); GuestMob.EyesOff(gone);
         }
         /// <summary>The host changes the floor. Whoever has friends around keeps the living; alone it is Begin, as always.</summary>
         internal static IEnumerable<int> Ride(int count)
@@ -124,13 +131,13 @@ namespace Lbc
             {
                 int from = _spots.Count == 0 ? Floors.Now : World.FloorOf(_spots[0].Pos.x) + 1; if (from != Floors.Now)
                 {
-                    if (OtherFloor == Floors.Now) { Swap(); OtherFloor = from; yield return 20; yield break; } if (OtherFloor == 0 && Floors.FriendOn(from)) { _kept2 = new Kept(); Swap(); OtherFloor = from; }
+                    if (_more.TryGetValue(Floors.Now, out var k)) { _more.Remove(Floors.Now); Swap(k); _more[from] = k; yield return 20; yield break; } if (Floors.FriendOn(from)) { k = new Kept(); Swap(k); _more[from] = k; }
                 }
             }
             foreach (int i in Begin(count)) yield return i;
         }
         private static readonly Action _publish = () => Publish(Friends.Host), _reserve = () => Reserve(Friends.Taken);
-        internal static void PublishOther() { if (OtherFloor != 0) Elsewhere(_publish); } internal static void ReserveOther() { if (OtherFloor != 0) Elsewhere(_reserve); }
+        internal static void PublishOther() => Elsewhere(_publish); internal static void ReserveOther() => Elsewhere(_reserve);
     }
 
     public static partial class Friends
@@ -156,11 +163,11 @@ namespace Lbc
 
     public static partial class GuestMob
     {
-        private static int _eyesOn;
-        /// <summary>Host: the eyes of the second floor join those of the own one.</summary>
-        internal static void EyesOn(int floor) { if (!On || _mob == null || _eyesOn == floor) return; _eyesOn = floor; Crowd.Elsewhere(() => Watchers(true)); }
+        private static readonly HashSet<int> _eyesOn = new HashSet<int>();
+        /// <summary>Host: the eyes of every other floor join those of the own one.</summary>
+        internal static void EyesOn() { if (!On || _mob == null) return; Crowd.Elsewhere(() => { if (_eyesOn.Add(Lbc.Floors.Now)) Watchers(true); }); }
         /// <summary>The people of that floor went home: their eyes go too, so that the next visit gets new ones.</summary>
-        internal static void EyesOff(int floor) { _eyesOn = 0; if (!On || _mob == null) return; for (int i = _eyes.Count - 1; i >= 0; i--) { var w = _eyes[i]; if (w.By != null || World.FloorOf((float)w.O.X) != floor - 1) continue; if (w.Barrel != null) UnityEngine.Object.Destroy(w.Barrel.gameObject); Mob.RemoveObserver(w.O.Id); _eyes.RemoveAt(i); } }
+        internal static void EyesOff(int floor) { _eyesOn.Remove(floor); if (!On || _mob == null) return; for (int i = _eyes.Count - 1; i >= 0; i--) { var w = _eyes[i]; if (w.By != null || World.FloorOf((float)w.O.X) != floor - 1) continue; if (w.Barrel != null) UnityEngine.Object.Destroy(w.Barrel.gameObject); Mob.RemoveObserver(w.O.Id); _eyes.RemoveAt(i); } }
         internal static decimal BootOf(int id) => On && _mob.Players.Any(p => p.Number == id) ? _mob.Player(id).Boot : 0;
         private static bool Knows(int id) => On && _visitors.TryGetValue(id, out var v) && !v.Fresh && _mob.Players.Any(p => p.Number == id);
         internal static Reply FarRide(int id, int floor) { if (!Knows(id)) return Reply.No("Not now"); _snapNow = true; return Do(m => floor == 1 && m.MustGoDown(id) ? m.BroughtDown(id) : m.Ride(id, floor)); }

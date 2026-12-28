@@ -38,7 +38,7 @@ namespace Lbc
 
         private static IEnumerator Bj(bool host, int floor, int rounds, int port)
         {
-            GuestMob.TestOn = true; if (host) { Session.Slot.Mob = "full"; string no = Friends.Open("Ruby", 5, "secret", port, IPAddress.Loopback); if (no != null) { Bad(no); yield break; } } else { yield return Rest(5); Friends.Join("127.0.0.1", port, "secret", "Vance", 0); }
+            GuestMob.TestOn = true; Crowd.DeskOff = true; /* stacked shoes: no guests between the players */ if (host) { Session.Slot.Mob = "full"; string no = Friends.Open("Ruby", 5, "secret", port, IPAddress.Loopback); if (no != null) { Bad(no); yield break; } } else { yield return Rest(5); Friends.Join("127.0.0.1", port, "secret", "Vance", 0); }
             yield return Until(() => Friends.On && GameRoot.Mode is GuestMode && Friends.Me.Players.Count >= 2, 90, "in the game"); if (!Friends.On) yield break; _bjMe = Friends.Me.Id; Ledger(); Friends.Me.Chatted += (who, t) => { if (!_bjHeard.TryGetValue(t, out var l)) _bjHeard[t] = l = new HashSet<int>(); l.Add(who); };
             Games.Blackjack.Shown = (id, round, cards) => { _bjShown++; Debug.Log("CARDS " + id + " " + round + " " + cards); var s = _bj.Net.State; if (s.Round != round) return; string say = string.Join("/", s.Seats.Select(x => string.Join("|", x.Hands.Select(h => string.Join(",", h.Cards))))) + "/D" + string.Join(",", s.Dealer); if (say != cards) Bad($"round {round}: here lies {cards}, the host says {say}"); };
             if (host) GuestMob.TestTold(); if (host) Application.logMessageReceived += (t, st, ty) => { if (t.StartsWith("ACT of ") && (t.Contains(": Round") || t.Contains(": Sit"))) { _bjRounds.Add(t); if (_bjRounds.Count > 3) _bjRounds.RemoveAt(0); } };

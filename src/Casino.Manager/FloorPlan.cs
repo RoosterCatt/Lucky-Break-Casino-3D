@@ -41,7 +41,8 @@ public sealed record FloorPlan(IReadOnlyList<PlotInfo> Plots, Spot Entrance, Spo
         var world = JsonSerializer.Deserialize<WorldFile>(json) ?? throw new ArgumentException("Not a floor plan.");
         var plots = new List<PlotInfo>();
         foreach (var p in world.plots)
-            plots.Add(new PlotInfo(p.id, (GameKind)Enum.Parse(typeof(GameKind), p.kind, ignoreCase: true), p.x, p.z, p.yaw, p.variant));
+            if (Enum.TryParse(p.kind, true, out GameKind kind)) // games that only guests know (the horse race) are no business of the owner
+                plots.Add(new PlotInfo(p.id, kind, p.x, p.z, p.yaw, p.variant));
         return new FloorPlan(plots, At("exit"), At("bar"), At("cage"))
         {
             Areas = world.zones.ConvertAll(z => new AreaInfo(z.id, z.name, z.rect[0], z.rect[1], z.rect[2], z.rect[3])),

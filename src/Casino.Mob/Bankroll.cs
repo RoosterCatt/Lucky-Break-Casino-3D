@@ -102,10 +102,11 @@ public sealed class TeamBankroll
         return Reply.Yes(on ? "One pot for everybody. Put in what you like." : "Everybody plays with their own money again.");
     }
 
-    /// <summary>Puts money in, the first time or again. The caller has taken it out of the own wallet. Shares are bought at what the pot is worth now.</summary>
+    /// <summary>Puts money in, the first time or again. The first time it may be nothing: whoever has no money can play with the pot too, but owns no part of it. The caller has taken it out of the own wallet. Shares are bought at what the pot is worth now.</summary>
     public Reply Join(int player, string name, decimal amount)
     {
         if (!_s.On) return Reply.No("There is no shared pot tonight.");
+        if (amount == 0 && !Has(player)) { _s.Members.Add(new PotMember { Player = player, Name = name }); Orphans(); return Reply.Yes("You play with the shared money. None of it is yours."); }
         if (amount <= 0 || !Whole(amount) || amount > Most || Worth + amount > Most) return Reply.No("That is not a sum of money.");
         decimal worth = Worth, all = AllShares;
         if (worth <= 0) { foreach (var x in _s.Members) x.Shares = 0; all = 0; }
@@ -118,6 +119,8 @@ public sealed class TeamBankroll
         return Reply.Yes($"{Tools.Money(amount)} in the pot. {Percent(m):0.#} percent of it is yours.");
     }
 
+    /// <summary>Everybody who owned a part is gone and money is still there: it stays with those who are left, everybody alike.</summary>
+    private void Orphans() { if (_s.Members.Count == 0 || AllShares > 0 || Worth <= 0) return; foreach (var m in _s.Members) m.Shares = Worth * 100 * New1; }
     private decimal Percent(PotMember m) => AllShares <= 0 ? 0 : Math.Round(m.Shares * 100 / AllShares, 1);
 
     /// <summary>Money goes on a table (more than 0) or comes back before the round begins (less than 0). False: not a member, or not enough; nothing has changed.</summary>
@@ -155,6 +158,7 @@ public sealed class TeamBankroll
         b.Stake -= staked; _s.Cash += rest; _s.Won += returned - staked;
         if (b.Stake == 0) _s.Bets.Remove(b);
         foreach (var (player, amount) in owed) Send(player, amount, "Your part of a bet that was still open.");
+        Orphans();
         return returned;
     }
 
@@ -175,7 +179,7 @@ public sealed class TeamBankroll
         if (b is null || staked < 0 || returned < 0 || staked > b.Stake || !Whole(net)) throw new InvalidOperationException("These chips are not in this hand");
         if (net < 0) { Finish(b, -net, 0); return; }
         foreach (var c in b.Claims) c.Stake += Part(net, c.Stake, b.Stake);
-        b.Stake += net; _s.Won += net;
+        b.Stake += net; _s.Won += net; Orphans();
     }
 
     /// <summary>Part of the chips in this hand that belongs to people who have left the pot. It has to stay here for them.</summary>
@@ -202,12 +206,12 @@ public sealed class TeamBankroll
         _s.Cash += back - promised; if (_s.Cash < 0) { lost = -_s.Cash; _s.Cash = 0; }
         // Who left before and still has a part of this hand is paid from the free money, never more than there is: the hand is gone.
         if (InHand(player) is { } b) { foreach (var c in b.Claims) { decimal a = Math.Min(c.Stake, _s.Cash); _s.Cash -= a; Send(c.Player, a, "Your part of the pot."); } _s.Bets.Remove(b); }
-        _s.Out += hand + promised - lost; _s.Members.RemoveAll(m => m.Player == player);
+        _s.Out += hand + promised - lost; _s.Members.RemoveAll(m => m.Player == player); Orphans();
         return lost;
     }
 
     /// <summary>Money that could not be brought to anybody goes back into the pot.</summary>
-    public void Found(decimal amount) { _s.Cash += amount; _s.In += amount; }
+    public void Found(decimal amount) { _s.Cash += amount; _s.In += amount; Orphans(); }
     /// <summary>Free money of a pot that has no members any more: whoever has the house keeps it.</summary>
     public decimal Rest() { if (_s.Members.Count > 0) return 0; decimal m = _s.Cash; _s.Cash = 0; _s.Out += m; return m; }
 
@@ -234,7 +238,7 @@ public sealed class TeamBankroll
         if (_s.Members.Count == 1) { decimal was = _s.Cash; ShareOut(); return Reply.Yes($"{Tools.Money(was)} from the pot. It was all yours."); }
         decimal all = AllShares, cash = Part(_s.Cash, m.Shares, all);
         foreach (var b in _s.Bets) Claim(b, player, Part(b.Stake - b.Claimed, m.Shares, all));
-        _s.Cash -= cash; _s.Members.Remove(m);
+        _s.Cash -= cash; _s.Members.Remove(m); Orphans();
         Send(player, cash, "Your part of the pot.");
         return Reply.Yes($"{Tools.Money(cash)}: your part of the pot.{(_s.Bets.Count > 0 ? " The open bets follow." : "")}");
     }

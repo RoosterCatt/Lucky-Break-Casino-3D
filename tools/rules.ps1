@@ -1,6 +1,6 @@
 # Builds the plain C# libraries for Unity and puts them into the Unity project.
 #   tools\rules.ps1                 all of them      tools\rules.ps1 -Only Casino.Net     one of them, together with Casino.Core
-param([string[]]$Only = @("Casino.Manager", "Casino.Net", "Casino.Mob"))
+param([string[]]$Only = @("Casino.Extra", "Casino.Manager", "Casino.Net", "Casino.Mob"))
 $root = Split-Path $PSScriptRoot; $core = "$root\src\Casino.Core"; if (Test-Path "$PSScriptRoot\git_core.ps1") { & "$PSScriptRoot\git_core.ps1" }; $art = "$root\artifacts\rules"
 # One rule differs from the 2D game (user, 2026-12-24): in Ultimate Hold'em a straight pays 4 to 1 on the Trips bet. Made fresh from the 2D source, which stays as it is.
 $src = [IO.File]::ReadAllText((Resolve-Path "$core\Poker\UltimateHoldem.cs")); $at = $src.IndexOf('decimal TripsPayoutMultiple'); if ($at -lt 0) { throw 'TripsPayoutMultiple not found' }

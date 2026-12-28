@@ -34,10 +34,10 @@ namespace Lbc
         private static readonly List<Block> _blocks = new List<Block>(); private static int _version = -1; /// <summary>Things thrown over: in the way for a while.</summary>
         public static readonly List<Block> Extra = new List<Block>();
         /// <summary>Height a body can stand on, 0 = not at all.</summary>
-        public static float TableTop(string kind) => kind switch { "craps" => .9f, "poker" => .8f, "moneywheel" => .95f, "keno" => .75f, "bingo" => .75f, "slot" => 0, _ => .8f };
+        public static float TableTop(string kind) => kind switch { "craps" => .9f, "poker" => .8f, "moneywheel" => .95f, "keno" => .75f, "bingo" => .75f, "slot" => 0, "race" => 0, _ => .8f };
         private static float FurnitureTop(Solid s) => s.kind switch { "bar" => 1.1f, "endtable" => s.height, "pokertable" => .8f, "sofa" => .46f, "hightable" => 1.05f, "lowtable" => .45f, "seatrow" => .46f, "bin" => .8f, _ => 0 };
         /// <summary>The lamps of the hall over the tables (hall_items.py, table_lamp).</summary>
-        private static Block WithLamp(Block b) { (b.Lamp, b.LampHalf) = b.Kind switch { "blackjack" => (2.41f, new Vector2(.6f, .25f)), "ultimate" => (2.41f, new Vector2(.6f, .25f)), "roulette" => (2.41f, new Vector2(1.05f, .2f)), "baccarat" => (2.41f, new Vector2(1.05f, .2f)), "craps" => (2.41f, new Vector2(1.25f, .2f)), "poker" => (2.24f, new Vector2(.98f, .2f)), "pokertable" => (2.24f, new Vector2(.98f, .2f)), _ => (0, default) }; return b; }
+        private static Block WithLamp(Block b) { (b.Lamp, b.LampHalf) = b.Kind switch { "blackjack" => (2.41f, new Vector2(.6f, .25f)), "ultimate" => (2.41f, new Vector2(.6f, .25f)), "threecard" => (2.41f, new Vector2(.6f, .25f)), "roulette" => (2.41f, new Vector2(1.05f, .2f)), "baccarat" => (2.41f, new Vector2(1.05f, .2f)), "craps" => (2.41f, new Vector2(1.25f, .2f)), "poker" => (2.24f, new Vector2(.98f, .2f)), "pokertable" => (2.24f, new Vector2(.98f, .2f)), _ => (0, default) }; return b; }
         /// <summary>How high the eyes may be here: whoever stands on a table ducks under its lamp.</summary>
         public static float UnderLamp(Vector3 p)
         {

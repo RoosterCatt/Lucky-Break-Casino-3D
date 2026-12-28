@@ -36,7 +36,7 @@ namespace Lbc
                 var g = GuestMob.Mob; double secs = Now - t0; Note($"players at most {most}, story {started}, friend hunted {hunted}, caught {caught}, friend's danger {danger:0}, my own {g.Danger(1):0}; acts {GuestMob.ActsDone} done, {GuestMob.ActsRefused} refused"); Note($"state {b0 / 1024.0 / secs:0.0} KB a second in {GuestMob.States / secs:0.0} pictures, worked out beside the game in at most {GuestMob.SnapMs:0.0} ms; net {Friends.Cost / Math.Max(1, Friends.Frames):0.00} ms a picture, worst {Friends.CostWorst:0.0}");
                 if (!started) Bad("the story never began"); if (!hunted && !caught) Bad("nobody hunted the friend"); if (g.Danger(1) > 25) Bad("the host is blamed for the friend: " + g.Danger(1)); if (Guards.FarWarnings == 0) Bad("no friend was warned"); if (g.Players.Count != 1) Bad("friends stay in the story: " + g.Players.Count); if (Session.Balance != start + Purse.Total) Bad($"money of the host: {start} + {Purse.Total} is not {Session.Balance}"); if (GuestMob.Errors > 0) Bad("errors in the mob"); yield break;
             }
-            yield return Rest(_role == "late" ? 45 : 6); if (steps.Length > 0 && !PotMoney(steps) && Session.Balance < 30000) Session.Wallet.ApplyRound(0, 30000 - Session.Balance); /* floor 2 costs 10,000 */ Friends.Join("127.0.0.1", port, "secret", _role == "late" ? "Mimi" : "Vance", _role == "late" ? 3 : 0); yield return Until(() => GuestMob.On, 60, "the mirror is there"); if (!GuestMob.On) yield break; int me = GuestMob.Me; Session.Slot.State.TryGetValue("mob", out var mineBefore); if (me < 2 || me != Friends.Me.Id) Bad("my number is " + me); if (steps.Length > 0) { yield return FarSteps(false, steps); end = Now + seconds; } if (!story) { yield return Home(mineBefore); yield break; } start = Session.Balance + 0; decimal booked = Purse.Total;
+            yield return Rest(_role == "late" ? 45 : 6); if (steps.Length > 0 && !PotMoney(steps) && Session.Balance < 60000) Session.Wallet.ApplyRound(0, 60000 - Session.Balance); /* floor 2 costs 10,000 */ Friends.Join("127.0.0.1", port, "secret", _role == "late" ? "Mimi" : "Vance", _role == "late" ? 3 : 0); yield return Until(() => GuestMob.On, 60, "the mirror is there"); if (!GuestMob.On) yield break; int me = GuestMob.Me; Session.Slot.State.TryGetValue("mob", out var mineBefore); if (me < 2 || me != Friends.Me.Id) Bad("my number is " + me); if (steps.Length > 0) { yield return FarSteps(false, steps); end = Now + seconds; } if (!story) { yield return Home(mineBefore); yield break; } start = Session.Balance + 0; decimal booked = Purse.Total;
             void Even(string at) { decimal a = start + Purse.Total - booked; if (Session.Balance != a) Bad($"{at}: wallet {Session.Balance}, booked {a}"); }
             // the story, begun by one, for all
             if (!GuestMob.Mob.Story.On) { GuestMob.StartStory(); } yield return Until(() => GuestMob.Mob.Story.On, 6, "the story runs for me"); yield return Rest(1); yield return Picture("far_" + _role + "_floor");
@@ -62,9 +62,9 @@ namespace Lbc
 
         // ---- floors and encounters, step by step: both copies do the same step at the same time and wait for each other with written words
 
-        private static readonly string[] FloorSteps = { "ride", "both", "follow", "cut", "limit", "guard" }, TalkSteps = { "reply", "bribe", "fight", "page" }, PauseSteps = { "page", "fightwait", "fightout" }, JumpSteps = { "jump" }; /* the last ones only by name: after many fights the house comes for the friend first */ private static int _farWho, _farRounds; private static decimal _farWon;
+        private static readonly string[] FloorSteps = { "ride", "both", "follow", "cut", "limit", "guard", "third" }, TalkSteps = { "reply", "bribe", "fight", "page" }, PauseSteps = { "page", "fightwait", "fightout" }, JumpSteps = { "jump" }; /* the last ones only by name: after many fights the house comes for the friend first */ private static int _farWho, _farRounds; private static decimal _farWon;
         private static readonly HashSet<string> _farHeard = new HashSet<string>(), _farPassed = new HashSet<string>(); private static readonly Dictionary<string, decimal> _farNum = new Dictionary<string, decimal>();
-        private static string[] Steps(string what) => what == "" ? FloorSteps.Concat(TalkSteps).ToArray() : what == "floors" ? FloorSteps : what.Contains("+") ? FloorSteps.Concat(TalkSteps).Union(PauseSteps).Where(s => what.Split('+').Contains(s)).ToArray() : what == "talk" ? TalkSteps : what == "pot" ? PotSteps : what == "pothome" || PotSteps.Contains(what) ? new[] { what } : FloorSteps.Concat(TalkSteps).Concat(JumpSteps).Where(s => s == what).ToArray();
+        private static string[] Steps(string what) => what.StartsWith("mend") ? what == "mend" ? MendSteps : what.Split('+') : what == "" ? FloorSteps.Concat(TalkSteps).ToArray() : what == "floors" ? FloorSteps : what.Contains("+") ? FloorSteps.Concat(TalkSteps).Union(PauseSteps).Where(s => what.Split('+').Contains(s)).ToArray() : what == "talk" ? TalkSteps : what == "pot" ? PotSteps : what == "pothome" || PotSteps.Contains(what) ? new[] { what } : FloorSteps.Concat(TalkSteps).Concat(JumpSteps).Where(s => s == what).ToArray();
         private static void Check(bool ok, string what) { if (ok) Note("ok: " + what); else Bad(what); }
         private static GuestMode Guest => (GuestMode)GameRoot.Mode;
         private static int Level(Vector3 p) => World.FloorOf(p.x) + 1;
@@ -75,7 +75,11 @@ namespace Lbc
         private static int Book(string at) { int lift = Floors.FloorOfFriend(_farWho), mob = GuestMob.Mob.Floors.FloorOf(_farWho).Number; if (lift != mob) Bad($"{at}: the lift book says floor {lift}, the mob says {mob}"); return lift; }
         private static void Listen2()
         {
-            _farHeard.Clear(); _farPassed.Clear(); _farNum.Clear(); _farRounds = 0; _farWon = 0; Session.RoundDone += (staked, back, _) => { _farRounds++; if (TeamPot.In) _potWon += back - staked; else _farWon += back - staked; };
+            _farHeard.Clear(); _farPassed.Clear(); _farNum.Clear(); _farRounds = 0; _farWon = 0; Session.RoundDone += (staked, back, _) => { _farRounds++; if (TeamPot.In) _potWon += back - staked; else _farWon += back - staked; }; Ears();
+        }
+        /// <summary>Hears the other one; again after joining a second time.</summary>
+        private static void Ears()
+        {
             Friends.Me.Chatted += (who, t) => { if (who == Friends.Me.Id) return; var f = t.Split(' '); if (f.Length == 3 && f[0] == "num") _farNum[f[1]] = decimal.Parse(f[2], System.Globalization.CultureInfo.InvariantCulture); else if (t.StartsWith("re ")) _farHeard.Add(t.Substring(3)); else { _farHeard.Add(t); if (_farPassed.Contains(t)) Friends.Me.Chat("re " + t); /* the other one still waits: my word came before it could hear */ } };
         }
         private static void Say(string name, decimal n) => Friends.Me.Chat("num " + name + " " + n.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -99,7 +103,7 @@ namespace Lbc
             foreach (string s in steps)
             {
                 yield return Meet("begin " + s); Note("---- " + s); double t0 = Now; int given = Floors.RidesGiven, refused = Floors.RidesRefused; decimal booked = Purse.Total; if (Floors.Now != 1) yield return Lift(1); if (host) Guest.Put(Vector3.zero, 180); /* out of the cabin, or the next ride takes me along */ yield return Meet("ready " + s);
-                yield return s == "ride" ? StepRide(host) : s == "both" ? StepBoth(host) : s == "follow" ? StepFollow(host) : s == "cut" ? StepCut(host) : s == "limit" ? StepLimit(host) : s == "guard" ? StepGuard(host) : s == "jump" ? StepJump(host) : s.StartsWith("pot") ? StepPot(host, s) : StepTalk(host, s);
+                yield return s == "ride" ? StepRide(host) : s == "both" ? StepBoth(host) : s == "follow" ? StepFollow(host) : s == "cut" ? StepCut(host) : s == "limit" ? StepLimit(host) : s == "guard" ? StepGuard(host) : s == "third" ? StepThird(host) : s == "jump" ? StepJump(host) : s.StartsWith("pot") ? StepPot(host, s) : s.StartsWith("mend") ? StepMend(host, s) : StepTalk(host, s);
                 if (_potOver) yield break;
                 // money on both sides, after everything that was on the way has arrived
                 if (Session.Balance != had + Purse.Total - purse + _farWon) Bad($"{s}: my wallet {Session.Balance} is not {had} + bookings {Purse.Total - purse} + rounds {_farWon}"); if (FloorSteps.Contains(s) && Purse.Total != booked) Bad($"{s}: the house moved {Purse.Total - booked} of my money, and nobody bought or paid anything (a round booked twice?)");
@@ -132,6 +136,21 @@ namespace Lbc
             yield return Meet("jump one"); yield return Meet("jump down"); yield return Until(() => Floors.Peopling, 60, "the people upstairs go home"); Now2("while people went"); yield return Rest(1); Floors.Jump(1); yield return Until(() => Crowd.OtherFloor == 0 && !Floors.Peopling, 60, "nobody is upstairs");
             yield return Meet("jump two"); yield return Until(() => Floors.Peopling, 60, "people come upstairs"); yield return null; yield return null; Now2("while people came"); Check(Crowd.Everybody.Count >= 20, Crowd.Everybody.Count + " people around me"); yield return Meet("jump up again"); yield return Rest(1);
             Floors.Jump(1); yield return Rest(3); Check(Floors.Now == 1 && Book("jump") == 2, "I am back in the hall, the friend is upstairs"); yield return Meet("jump done"); yield return Meet("jump home");
+        }
+        /// <summary>Host and friend on two different upper floors, in every order. The people of the floor nobody is on go home, those of the other two stay.</summary>
+        private static IEnumerator StepThird(bool host)
+        {
+            int n = 0; foreach (var (h, f) in new[] { (1, 3), (2, 3), (3, 2), (3, 3), (3, 1), (1, 1) })
+            {
+                string at = $"third {++n}"; if (host) { if (Floors.Now != h) yield return Lift(h); if (h > 1) Guest.StandBefore(Shareds(h)[0]); else Guest.Put(Vector3.zero, 180); } yield return Meet(at + " host"); if (!host) { if (Floors.Now != f) yield return Lift(f); if (f > 1) Guest.StandBefore(Shareds(f)[0]); else Guest.Put(Vector3.zero, 180); } yield return Meet(at + " both");
+                if (host)
+                {
+                    Check(Book(at) == f, $"{at}: the book has the friend on floor {f}"); int other = 0; yield return Until(() => { other = 0; if (h != f) Crowd.AtFloor(new Vector3(-(f - 1) * World.Apart, 0, 0), () => other = Crowd.Everybody.Count(c => c.P.Go != null && Level(c.P.T.position) == f)); return h == f || other >= 15; }, 60, $"{at}: people on floor {f}"); Check(Crowd.Everybody.Count >= 15 && Crowd.Everybody.All(c => c.P.Go == null || Level(c.P.T.position) == h), $"{at}: {Crowd.Everybody.Count} people on my floor {h}, {other} on floor {f}");
+                    yield return Until(() => Crowd.OtherFloors.All(x => x == f), 60, $"{at}: empty floors are left, still {string.Join(" ", Crowd.OtherFloors)}"); if (f != h && f > 1) Check(GuestMob.Mob.Observers.Any(o => World.FloorOf((float)o.X) == f - 1), $"{at}: eyes on floor {f}"); if (h > 1) Check(Shareds(h).Count > 4 && Shareds(h).All(s => Friends.Host.Tables.Any(t => t.Id == s.Plot.id)), $"{at}: {Shareds(h).Count} shared tables on floor {h}");
+                }
+                else { yield return Until(() => Seen(f) >= 12, 60, $"{at}: I see people on floor {f}"); var t = Shareds(f); yield return Until(() => t.All(s => s.Net != null && s.Net.Index >= 0), 10, $"{at}: all tables of floor {f} are shared"); Check(SeesPlayer(h), $"{at}: the host is drawn on floor {h}"); if (n == 1) yield return Picture("far_third"); }
+                yield return Meet(at + " done");
+            }
         }
         /// <summary>One cabin: the host presses on the way up, the friend on the way down.</summary>
         private static IEnumerator StepBoth(bool host)

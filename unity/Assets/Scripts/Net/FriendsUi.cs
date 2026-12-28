@@ -109,7 +109,7 @@ namespace Lbc
             {
                 if (!a.Player || !a.P.Go.activeSelf) continue; var at = a.P.HeadAt + Vector3.up * .3f; var v = cam.WorldToViewportPoint(at); if (v.z < .3f || v.z > 26 || v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1.05f || Hidden(cam.transform.position, at)) continue; float k = Mathf.Clamp(3.2f / v.z, .62f, 1.15f), al = Mathf.Clamp01((26 - v.z) / 8), x = v.x * ui.W, y = (1 - v.y) * ui.H; PlayerInfo info = null; for (int i = 0; i < me.Players.Count; i++) if (me.Players[i].Id == a.F.Id) info = me.Players[i];
                 string name = info != null && info.Away ? a.Name + " (away)" : a.Name; float w = Ui.Width(name, 26 * k, Face.Bold) + 26 * k; ui.Round(x - w / 2, y - 18 * k, w, 36 * k, 12 * k, new Color(.04f, .03f, .02f, .8f * al)); ui.Center(name, x, y, 26 * k, Pal.A(a.Colour, al)); y -= 40 * k;
-                decimal? won = null; for (int i = 0; i < Friends.Tables.Count && !won.HasValue; i++) won = Friends.Tables[i].ShownFor(a.F.Id); if (won.HasValue) { ui.Center(won > 0 ? "+" + Session.Money(won.Value) : won == 0 ? "Push" : Session.Money(won.Value), x, y, 30 * k, Pal.A(won > 0 ? Pal.Win : won < 0 ? Pal.Lose : Pal.Cream, al), Face.Digits); y -= 40 * k; }
+                decimal? won = null; for (int i = 0; i < Friends.Tables.Count && !won.HasValue; i++) won = Friends.Tables[i].ShownFor(a.F.Id); if (!won.HasValue) won = Watched.WonBy(a.F.Id); if (won.HasValue) { ui.Center(won > 0 ? "+" + Session.Money(won.Value) : won == 0 ? "Push" : Session.Money(won.Value), x, y, 30 * k, Pal.A(won > 0 ? Pal.Win : won < 0 ? Pal.Lose : Pal.Cream, al), Face.Digits); y -= 40 * k; }
                 if (_bubble.TryGetValue(a.F.Id, out var s)) { float age = Time.unscaledTime - s.At, life = 3 + s.Text.Length * .06f; if (age > life) { _bubble.Remove(a.F.Id); continue; } string txt = s.Text.Length > 70 ? s.Text.Substring(0, 68) + "..." : s.Text; float tw = Ui.Width(txt, 25 * k) + 34 * k, aa = Mathf.Min(1, (life - age) * 2) * al; ui.Round(x - tw / 2, y - 20 * k, tw, 42 * k, 14 * k, Pal.A(Pal.Cream, aa * .94f)); ui.Center(txt, x, y, 25 * k, Pal.A(Pal.Ink, aa), Face.Text); }
             }
         }
@@ -129,6 +129,7 @@ namespace Lbc
             {
                 ui.Circle(x + 34, y + 20, 9, Friends.ColourOf(p.Id)); ui.Text(p.Name + (p.Id == me.Id ? " (you)" : p.Host ? " (host)" : "") + (p.Away ? ", connection lost" : ""), x + 56, y + 6, 24, Pal.Cream); if (Friends.Hosting && p.Id != me.Id) { ui.Text(Friends.Host.AddressOf(p.Id), x + 56, y + 32, 15, Pal.Dim); if (ui.Button(x + w - 206, y, 92, 40, "Send off")) Friends.Host.Kick(p.Id, "The host has sent you off"); if (ui.Button(x + w - 106, y, 92, 40, "Ban", true, KeyCode.None, false, null, Pal.Red)) Friends.Host.Kick(p.Id, "The host does not want you here", true); } else if (p.Id == me.Id && !Friends.Hosting) ui.Text((me.Delay * 1000).ToString("0") + " ms", x + w - 24, y + 8, 20, Pal.Dim, 1); y += 52;
             }
+            Gifts.Draw(ui, x, y + 30, w);
         }
     }
 }

@@ -47,8 +47,8 @@ namespace Lbc
 
         /// <summary>Leaving a game that was played pays the debt from the balance, as in the 2D game. Returns the amount paid.</summary>
         public static decimal LeaveGame() { if (!_playedHere) return 0; _playedHere = false; decimal paid = Wallet.SettleDebtOnLeave(); if (paid > 0) Save(); return paid; }
-        /// <summary>The house lends to nobody who still has money in the shared pot. Otherwise a team could put loan after loan into it and open every floor with that.</summary>
-        public static bool CanBorrow => Wallet.CanBorrow && TeamPot.Mine < 1;
+        /// <summary>The house lends to nobody who can still bet: from the own wallet, with chips of the team in the hand, or with the own part of the shared pot. Otherwise a team could put loan after loan into it and open every floor with that.</summary>
+        public static bool CanBorrow => Wallet.CanBorrow && TeamPot.Left < CasinoRules.SmallestChip;
         public static bool Borrow() { if (!CanBorrow) return false; Wallet.Borrow(); Save(); return true; }
 
         public static string Money(decimal v) { string s = v == Math.Floor(v) ? Math.Abs(v).ToString("#,0", System.Globalization.CultureInfo.InvariantCulture) : Math.Abs(v).ToString("#,0.00", System.Globalization.CultureInfo.InvariantCulture); return (v < 0 ? "-$" : "$") + s; }

@@ -103,9 +103,15 @@ namespace Lbc
                 foreach (var s in _spots) if (s.At != null && s.By == null && Flat(s.Pos - p) < .04f) { a.Spot = s; if (a.Player) break; s.By = new Member { P = a.P, Seat = s, There = true }; if (s.Kind != "slot" && s.Kind != "moneywheel") Hands(a.P, s.Pos, s.Fwd, s.At, .045f, false); break; }
             }
         }
+        /// <summary>A friend stands between the eyes of the one who sits and the middle of the table. Whoever plays at the same table is not meant.</summary>
+        private static bool InTheWay(Actors.Actor a, Vector3 gap)
+        {
+            if (gap.sqrMagnitude > 5) return false; var seats = Table.Net == null ? null : Friends.Me.Table(Table.Plot.id)?.Seats; if (seats != null) for (int i = 0; i < seats.Count; i++) if (seats[i] == a.F.Id) return false;
+            var to = Table.Root.position - Eye; to.y = 0; float far = to.magnitude; if (far < .1f) return false; to /= far; float along = Vector3.Dot(gap, to), aside = (gap - to * along).magnitude, more = a.P.Go.activeSelf ? 0 : .12f; return along > -.2f && along < far && aside < .5f + more;
+        }
         internal static void Puppet(Actors.Actor a, float dt)
         {
-            var p = a.P; var gap = p.T.position - Eye; gap.y = 0; bool near = Table != null && gap.sqrMagnitude < (a.Player ? .3f : 1.45f) || a.Player && Friends.Blocks(p.T.position); if (p.Go.activeSelf == near) p.Go.SetActive(!near); p.Unseen = !Seen(p.T.position, 2.5f); p.Tick(dt);
+            var p = a.P; var gap = p.T.position - Eye; gap.y = 0; bool near = Table != null && (gap.sqrMagnitude < (a.Player ? .3f : 1.45f) || a.Player && InTheWay(a, gap)) || a.Player && Friends.Blocks(p.T.position); if (p.Go.activeSelf == near) p.Go.SetActive(!near); p.Unseen = !Seen(p.T.position, 2.5f); p.Tick(dt);
             if (!a.Player && a.Spot?.At is Games.Slot slot && !slot.Seated) slot.GuestTick(p, dt);
         }
     }

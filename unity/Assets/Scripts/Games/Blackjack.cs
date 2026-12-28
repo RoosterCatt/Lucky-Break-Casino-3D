@@ -60,7 +60,7 @@ namespace Lbc.Games
     {
         private const float BoxX = .13f, BetZ = -.305f, CardZ = -.13f, DealerZ = .30f; private int MaxBet => Floors.HighestBet(Plot);
 
-        private sealed class Row { public int Seat; public readonly List<int> Codes = new List<int>(); public readonly List<CardObj> Cards = new List<CardObj>(); public ChipStack Chips, Extra; public float X, Width = HalfMoon.CardW; public int Circle; public bool Doubled, FromSplit, Surrendered; public string Outcome; public Color Tone; }
+        private sealed class Row { public int Seat; public readonly List<int> Codes = new List<int>(); public readonly List<CardObj> Cards = new List<CardObj>(); public ChipStack Chips, Extra; public float X, Width = HalfMoon.CardW; public int Circle, Place; /* the chair whose circle the hand lies in */ public bool Doubled, FromSplit, Surrendered; public string Outcome; public Color Tone; }
 
         /// <summary>The random numbers of the shoe; a demo swaps in a seed to get a certain deal for a picture.</summary>
         private sealed class Dice : IRng { public IRng Use; public int Next(int a, int b) => (Use ?? Session.Rng).Next(a, b); public double NextDouble() => (Use ?? Session.Rng).NextDouble(); }
@@ -93,7 +93,7 @@ namespace Lbc.Games
         private void NewShoe() { _shoe = new Casino.Core.Blackjack.Shoe(_rules.DeckCount, _rules.ReshuffleThreshold); _game = new BlackjackGame(_rules, _shoe, _dice); }
 
         private float _turn, _painted; private Vector3 Mine(Vector3 v) => HalfMoon.Mine(v, _turn);
-        protected override void OnSit() { _turn = HalfMoon.Angle(this); for (int i = 0; i < 2; i++) _bets.Shift(_bets.Spots[i], HalfMoon.Px(BetAt(i == 0 ? -BoxX : BoxX))); if (_slots) Arrange(); Circles(); }
+        protected override void OnSit() { _turn = HalfMoon.Angle(this); for (int i = 0; i < 2; i++) _bets.Shift(_bets.Spots[i], HalfMoon.Px(BetAt(i == 0 ? -BoxX : BoxX))); if (_slots) Arrange(); Circles(); if (Net == null) OwnSit(); }
         private List<(float x, float r)> _circles = new List<(float, float)> { (-BoxX, 66), (BoxX, 66) };
         /// <summary>One betting circle under every hand: after a split there are more, and they lie closer together.</summary>
         private void Circles()
@@ -138,8 +138,8 @@ namespace Lbc.Games
         }
         private static IEnumerator Gone(GameObject go, float after) { yield return after; if (go != null) Object.Destroy(go); }
         private void Abandon() { Tidy(); _open = false; _game.Reset(); _bets.Sweep(); }
-        protected override decimal AtRisk => Net != null ? Net.MySeat?.Stake ?? 0 : _game.CommittedStake; protected override decimal Laid => _bets.Total;
-        protected override void OnLeave() { _bets.Clear(); if (Net == null) Abandon(); else { _open = _go = _same = false; _summary = null; } }
+        protected override decimal AtRisk => Shared_ ? _open ? MySeat?.Stake ?? 0 : 0 : _game.CommittedStake; protected override decimal Laid => _bets.Total;
+        protected override void OnLeave() { _bets.Clear(); if (Net == null) { OwnLeave(); Abandon(); } else { _open = _go = _same = false; _summary = null; } }
 
         // ---- dealing
 
@@ -299,7 +299,7 @@ namespace Lbc.Games
 
         public override void Play(Ui ui, float dt)
         {
-            if (Net != null) { NetPlay(ui); return; } Plates(ui); CountPanel(ui);
+            if (Shared_) { NetPlay(ui); return; } Plates(ui); CountPanel(ui);
             if (Busy) { if (ui.Key(Lbc.Act.Deal)) _hurry = true; return; }
             if (_over)
             {
@@ -339,7 +339,7 @@ namespace Lbc.Games
         private void Plates(Ui ui)
         {
             if (_slots) { SlotPlates(ui); DealerPlate(ui); return; }
-            bool turn = Net != null ? !Busy && Net.State != null && Turning(Net.State) != null : _open && !Busy && _game.Phase == BlackjackPhase.PlayerActions; int hand = Net != null ? Net.State?.TurnHand ?? -1 : _game.CurrentHandIndex;
+            bool turn = Shared_ ? !Busy && State != null && Turning(State) != null : _open && !Busy && _game.Phase == BlackjackPhase.PlayerActions; int hand = Shared_ ? State?.TurnHand ?? -1 : _game.CurrentHandIndex;
             if (_glow.activeSelf != turn) _glow.SetActive(turn);
             for (int i = 0; i < _rows.Count; i++)
             {
@@ -367,7 +367,7 @@ namespace Lbc.Games
             float x = ui.W - 306, y = 156; ui.Panel(x, y, 280, 196); ui.Text("Hi-Lo count", x + 20, y + 12, 26, Pal.Gold, 0, Face.Serif);
             void Line(int row, string name, string value) { ui.Text(name, x + 20, y + 58 + row * 34, 22, Pal.Dim); ui.Text(value, x + 260, y + 56 + row * 34, 26, Pal.Cream, 1, Face.Digits); }
             Line(0, "Running count", _count.RunningCount.ToString("+0;-0;0")); Line(1, "True count", _count.TrueCount.ToString("+0.0;-0.0;0.0")); Line(2, "Decks left", _count.DecksRemaining.ToString("0.0"));
-            ui.Text(_rules.DeckCount == 1 ? "Shuffled every round" : Net != null && _missed > 0 ? _missed + " cards you did not see" : "2 to 6 is +1, 10 to ace is -1", x + 20, y + 164, 18, Pal.Dim);
+            ui.Text(_rules.DeckCount == 1 ? "Shuffled every round" : _missed > 0 ? _missed + " cards you did not see" : "2 to 6 is +1, 10 to ace is -1", x + 20, y + 164, 18, Pal.Dim);
         }
 
         // ---- pictures and tests
@@ -384,7 +384,7 @@ namespace Lbc.Games
 
         public override void Demo(int step)
         {
-            Abandon(); _showCount = step == 5;
+            if (Net == null) _demo = true; _own = null; if (_slots) { _slots = false; Arrange(); } Abandon(); _showCount = step == 5;
             void Put(decimal a, decimal b) { _bets.Put("left", a); _bets.Put("right", b); }
             if (step == 0) { Put(25, 10); return; }
             bool Turn(BlackjackGame g) => g.Phase == BlackjackPhase.PlayerActions && g.Hands.All(h => !h.IsBlackjack) && g.Dealer.Cards[0].Rank != Rank.Ace;
@@ -417,7 +417,7 @@ namespace Lbc.Games
 
         public override void AutoPlay()
         {
-            if (Net != null) { NetAuto(); return; }
+            if (Shared_) { NetAuto(); return; }
             if (_over) { NextRound(); return; }
             if (!_open)
             {

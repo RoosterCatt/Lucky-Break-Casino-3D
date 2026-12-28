@@ -15,7 +15,7 @@ namespace Lbc.Games
     /// monsters still in the dungeon) decides what the ante pays. Flow and side bets as in the 2D game.
     /// </summary>
     [Game("scoundrel", "Scoundrel")]
-    public sealed partial class Scoundrel : Station
+    public sealed partial class Scoundrel : Station, IWatched
     {
         private const float CardScale = 2f, RoomZ = .05f, Top = .802f, CardW = CardObj.W * CardScale, CardD = CardObj.D * CardScale;
         private static readonly float[] SlotX = { -.335f, -.19f, -.045f, .1f };
@@ -80,7 +80,7 @@ namespace Lbc.Games
 
         // ---- the felt
 
-        private void Paint() { if (Visitor != null && !Fast) PaintDue = true; else { PaintDue = false; Repaint(); } }
+        private void Paint() { if ((Visitor != null || Far) && !Fast) PaintDue = true; else { PaintDue = false; Repaint(); } }
         protected override void Repaint() => _felt.Pad.Draw(Pal.Hex("#27201B"), g =>
         {
             var line = new Color(.72f, .58f, .38f, .55f); var faint = new Color(.72f, .58f, .38f, .22f);
@@ -285,8 +285,16 @@ namespace Lbc.Games
 
         private void Begin(IRng deck = null)
         {
-            _bets.Remember(); _owner = Session.Player; _game = new ScoundrelGame(deck ?? Rng); _game.StartRun(); _settled = false; _got.Clear(); Run(Open());
+            _bets.Remember(); _owner = Session.Player; Watched.New(this); _game = new ScoundrelGame(deck ?? Watched.Rng(this)); _game.StartRun(); _settled = false; _got.Clear(); Watched.Did(this, "b" + string.Concat(_bets.Spots.Where(s => s.Amount > 0).Select(s => ";" + s.Id + "=" + s.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)))); Run(Open());
         }
+
+        // ---- a friend plays, see Net\Watched.cs
+        public IEnumerator Again(string step)
+        {
+            if (step[0] == 'b') { NewRun(); foreach (string p in step.Split(';').Skip(1)) { var s = p.Split('='); _bets.Put(s[0], decimal.Parse(s[1], System.Globalization.CultureInfo.InvariantCulture)); } _game = new ScoundrelGame(Watched.Rng(this)); _game.StartRun(); return Open(); }
+            return step[0] == 'f' ? Flee() : Strike(step[1] - '0', step[2] == 'w');
+        }
+        public void AgainEnd() => NewRun();
 
         private IEnumerator Open() { Pile(); Say("card_shuffle"); Paint(); yield return .45f; yield return Dealt(); }
 
@@ -294,7 +302,7 @@ namespace Lbc.Games
         {
             var card = _in[i].Value; var c = _slot[i]; int before = _game.Health; bool second = _game.PotionUsedThisTurn;
             bool armed = useWeapon && _game.CanUseWeaponOn(card);
-            _game.Resolve(card, armed); _in[i] = null; _slot[i] = null; _sel = _hover = -1; _glow.SetActive(false);
+            Watched.Did(this, "s" + i + (armed ? "w" : "h")); _game.Resolve(card, armed); _in[i] = null; _slot[i] = null; _sel = _hover = -1; _glow.SetActive(false);
             if (card.IsWeapon)
             {
                 int k = 0; if (_weapon != null) Spend(_weapon, true); foreach (var old in _kills) Spend(old, true, ++k * .03f); _kills.Clear();
@@ -318,7 +326,7 @@ namespace Lbc.Games
 
         private IEnumerator Flee()
         {
-            _game.Avoid(); _sel = _hover = -1; _glow.SetActive(false); Say("card_shuffle"); Float("Room avoided", Pal.Cream);
+            Watched.Did(this, "f"); _game.Avoid(); _sel = _hover = -1; _glow.SetActive(false); Say("card_shuffle"); Float("Room avoided", Pal.Cream);
             var gone = new List<CardObj>();
             for (int i = 0; i < 4; i++) if (_slot[i] != null) { Move(_slot[i].T, DeckAt + Vector3.up * .002f, CardObj.Rot(0, false), .34f, .12f, gone.Count * .07f); gone.Add(_slot[i]); _slot[i] = null; _in[i] = null; }
             yield return .65f;

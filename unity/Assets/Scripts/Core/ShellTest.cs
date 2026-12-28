@@ -16,7 +16,7 @@ namespace Lbc
         private static void Is(bool ok, string what) { if (ok) _good++; else { Bad++; Debug.LogError("SOAK SHELL " + _part + " WRONG: " + what); } }
         public static IEnumerator Run(string part)
         {
-            Bad = _good = 0; _part = part; Encounters.SetLevel(0); IEnumerator r = part == "keys" ? KeysPart() : part == "mine" ? MinePart() : part == "saves" ? SavesPart() : part == "walk" ? WalkPart(1200) : part == "mayhem" ? MayhemPart() : part == "head" ? HeadTest.Walk(Is) : null; if (r == null) { Is(false, "no such part"); yield break; } yield return r;
+            Bad = _good = 0; _part = part; Encounters.SetLevel(0); IEnumerator r = part == "keys" ? KeysPart() : part == "mine" ? MinePart() : part == "saves" ? SavesPart() : part == "walk" ? WalkPart(1200) : part == "mayhem" ? MayhemPart() : part == "head" ? HeadTest.Walk(Is) : part == "bjguests" ? NetTest.SoloGuests(Is) : null; if (r == null) { Is(false, "no such part"); yield break; } yield return r;
             Ui.RobotKey = KeyCode.None; Ui.RobotHeld.Clear(); Debug.Log($"SOAK SHELL {part}: {_good} checks good, {Bad} wrong");
         }
         private static IEnumerator Wait(int frames) { for (int i = 0; i < frames; i++) yield return null; }

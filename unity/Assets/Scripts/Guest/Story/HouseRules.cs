@@ -8,13 +8,13 @@ namespace Lbc
     public sealed partial class HouseRules : IFloorRules
     {
         /// <summary>Floors above this one are not built yet. (Only the story robot changes it.)</summary>
-        public static int Built = 2;
+        public static int Built = 3;
         public const string Closed = "Closed for building";
         private readonly FloorBook _book = FloorBook.New(); private readonly string[] _why = new string[7]; private readonly float[] _asked = new float[7]; private static HouseRules _now;
         private static int Me => Mayhem.Local;
         public HouseRules(decimal best) { _book.Take(best); _now = this; for (int i = 0; i < _asked.Length; i++) _asked[i] = -9; Report(); }
-        /// <summary>What belongs to the player: wallet and boot of the car without everything borrowed.</summary>
-        public static decimal OwnMoney => Math.Max(0, Session.Balance + TeamPot.Mine - Session.Debt + (GuestMob.On ? GuestMob.My.Boot : 0));
+        /// <summary>What belongs to the player: wallet and boot of the car without everything borrowed and without presents of friends.</summary>
+        public static decimal OwnMoney { get { decimal has = Session.Balance + TeamPot.Mine + (GuestMob.On ? GuestMob.My.Boot : 0); return Math.Max(0, has - Session.Debt - Gifts.NotMine(has)); } }
         /// <summary>Tells the books what the player owns.</summary>
         internal void Report() { decimal own = OwnMoney; if (own > _book.Highest) for (int i = 0; i < _asked.Length; i++) _asked[i] = -9; _book.Own(Me, own); if (Friends.Remote) Floors.TellOwn(own); else if (GuestMob.On) GuestMob.Owns(own, _book.Highest); }
         /// <summary>The shared pot opens floors as long as it is there. Nobody's own record grows by it.</summary>

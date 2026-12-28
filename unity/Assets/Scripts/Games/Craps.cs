@@ -226,7 +226,7 @@ namespace Lbc.Games
 
         /// <summary>One chip on a place of the felt, or odds behind a line or come bet. Returns false with a reason.</summary>
         /// <summary>For the test: the field, twice with $500 more than fits.</summary>
-        internal (decimal lies, string why) TestLimit() { var a = _areas.First(x => x.Type == CrapsBetType.Field); string why = null; for (int i = 0; i < 9 && Bet(a, 500, out why); i++) { } decimal lies = On(a).Sum(w => w.Amount); TakeDown(a); return (lies, why); }
+        internal (decimal lies, string why) TestLimit() { var a = _areas.First(x => x.Type == CrapsBetType.Field); string why = null; for (int i = 0; i < 101 && Bet(a, 500, out why); i++) { } decimal lies = On(a).Sum(w => w.Amount); TakeDown(a); return (lies, why); }
         private bool Bet(Area a, decimal chip, out string why)
         {
             why = null; decimal put = Math.Floor(Math.Min(chip, Room));

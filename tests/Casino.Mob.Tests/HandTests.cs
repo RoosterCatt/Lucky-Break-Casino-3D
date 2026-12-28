@@ -40,7 +40,7 @@ public class HandTests
                 int p = r.Next(1, 5); decimal x = r.Next(1, 90_000) / 100m, h = b.HandOf(p);
                 switch (r.Next(9))
                 {
-                    case 0: if (b.Join(p, "P", x).Ok) wallet[p] -= x; break;
+                    case 0: if (r.Next(3) == 0) x = 0; if (b.Join(p, "P", x).Ok) wallet[p] -= x; break;
                     case 1 or 2: b.Hold(p, "hand", Math.Min(x, b.Free)); break;
                     case 3: if (h > 0) b.Hold(p, "hand", -Math.Min(h, x)); break;
                     case 4 or 5 or 6: if (h > 0) { decimal s = Math.Min(h, x), back = r.Next(3) == 0 ? decimal.Truncate(s * 2.5m * 100) / 100 : 0; b.Play(p, s, back); games += back - s; } break;

@@ -44,6 +44,8 @@ namespace Lbc
         }
         public static void Stop() { FansEnd(); foreach (var g in _all) Leave(g); foreach (var s in _shows) s.Clear(); _shows.Clear(); foreach (var g in _all) g.P.Remove(); _all.Clear(); _spots.Clear(); if (_root != null) UnityEngine.Object.Destroy(_root.gameObject); _root = null; }
         /// <summary>A second table of a game for one player: guests play there, and get up when the player comes.</summary>
+        /// <summary>The guests who sit at a game now.</summary>
+        internal static IEnumerable<Person> Sitting(Station s) { if (_tables.TryGetValue(s, out var l)) foreach (var x in l) if (x.By != null && x.By.There) yield return x.By.P; }
         private static bool Alone(Station s) => s.Plot.extra && (s.Plot.kind == "pazaak" || s.Plot.kind == "scoundrel");
         private static void Shows(Vector3 eye) { foreach (var t in _tables) if (Alone(t.Key)) { var s = t.Key; var d = Floor(s.Root.position - eye); bool on = s.Visitor != null; float reach = on ? 14 : 11; var by = t.Value.Count > 0 ? t.Value[0].By : null; s.ShowFor(!s.Seated && by != null && by.There && by.P.AtDesk && !by.Held && !Friends.Owned(s) && d.sqrMagnitude < reach * reach && (on || Vector3.Dot(d, Stage.Cam.transform.forward) > 0) ? by.P : null); } }
         private static Vector3 Floor(Vector3 p) { p.y = 0; return p; }
@@ -60,8 +62,9 @@ namespace Lbc
         // ---- places
 
         /// <summary>One chair of every table stays free for the player.</summary>
-        private static bool Spare(Station s) { if (!s.Open || !_tables.TryGetValue(s, out var l)) return true; int n = 0; foreach (var p in l) if (p.By == null) n++; return n > 1; }
-        private static bool Game(Spot s) => s.At != null && !s.At.Seated && Spare(s.At) && s.At.Root.gameObject.activeInHierarchy; private static bool Rest(Spot s) => s.H > .1f && s.At == null; private static bool Line(Spot s) => s.Kind == "queue"; private static bool Chat(Spot s) => s.Kind == "chat";
+        private static bool Spare(Station s) { if (!s.Open || !_tables.TryGetValue(s, out var l)) return true; int n = 0; foreach (var p in l) if (p.By == null) n++; foreach (var p in l) if (p.By == null && s is Games.Blackjack && Playered(s, p)) n--; return n > 1; }
+        private static bool Playered(Station s, Spot p) { int k = s.Chairs.FindIndex(c => c != null && Flat(c.position - p.Pos) < .04f); return s.Seated && k == s.PlayerSeat || Friends.Has(s, k); }
+        private static bool Game(Spot s) => s.At != null && (!s.At.Seated || s.At is Games.Blackjack) && Spare(s.At) && !(s.At is Games.Blackjack && Playered(s.At, s)) && s.At.Root.gameObject.activeInHierarchy; private static bool Rest(Spot s) => s.H > .1f && s.At == null; private static bool Line(Spot s) => s.Kind == "queue"; private static bool Chat(Spot s) => s.Kind == "chat";
         private static bool Take(Member g, Func<Spot, bool> which, bool now = false)
         {
             for (int n = 0; n < 8; n++)
@@ -198,13 +201,13 @@ namespace Lbc
 
         private static void Step(float dt, Vector3 player)
         {
-            if (Freeze || GuardTest.Hold) dt = 0; _paths = 0; _nearOld = true; _playerWalks = Table == null && GameRoot.FreeCam == null; if (dt > 0) _playerV = Vector3.ClampMagnitude((player - _player) / dt, 6); _player = player; var eye = Eye;
+            if (Freeze || GuardTest.Hold) dt = 0; Desks(dt); _paths = 0; _nearOld = true; _playerWalks = Table == null && GameRoot.FreeCam == null; if (dt > 0) _playerV = Vector3.ClampMagnitude((player - _player) / dt, 6); _player = player; var eye = Eye;
             for (int i = 0; i < _all.Count; i++)
             {
                 var g = _all[i]; var p = g.P; var at = p.T.position; var gap = at - eye; gap.y = 0; bool near = gap.sqrMagnitude < 1.45f && (Table != null || GameRoot.Mode is MenuMode /* nobody stands in front of the camera of the main menu */); if (p.Go.activeSelf == near) p.Go.SetActive(!near); p.Unseen = !Seen(at, 2.5f); Clocks[1].Start(); p.Tick(dt); Clocks[1].Stop(); if (p.Go == null) continue;
                 if (p.Walking) { if ((g.Stuck += dt) > 2.4f) { g.Stuck = 0; float went = Flat(p.T.position - g.Last); g.Last = p.T.position; if (went < .3f) Around(g); /* square metres: less than 55 cm in 2.4 s */ } continue; }
                 if (p.Moving) continue; if (g.Asked) { if (_searches.Contains(g)) continue; if (_paths == 0) { var then = g.Then; if (!Go(g, g.Goal, then)) { Leave(g); g.Wait = 1; } } continue; }
-                if (g.There && g.Seat?.At is Games.Slot slot) slot.GuestTick(p, dt); if (g.Held || g.Fan) continue; Live(g, dt); g.Wait -= dt; if (g.Wait > 0 || p.Moving || g.Asked) continue; if (g.JobNo == (int)Job.Guest) Decide(g); else Work(g);
+                if (g.There && g.Seat?.At is Games.Slot slot) slot.GuestTick(p, dt); if (g.Held || g.Fan) continue; Live(g, dt); g.Wait -= dt; if (g.Wait > 0 || p.Moving || g.Asked) continue; if (g.JobNo == (int)Job.Guest) { if (Playing(g)) g.Wait = .5f; else Decide(g); } else Work(g);
             }
             for (int i = 0; i < _shows.Count; i++) _shows[i].Tick(dt, eye); Shows(eye); Fans();
         }

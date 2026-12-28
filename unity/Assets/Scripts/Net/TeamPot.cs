@@ -23,6 +23,10 @@ namespace Lbc
         public static decimal Hand => _hand?.Hand ?? 0; public static int Level => _hand?.Level ?? 1; public static PotPage Page => _hand?.Page;
         /// <summary>What belongs to me in the pot, for the books of the floors.</summary>
         public static decimal Mine => In ? Page.Of(_me.Id)?.Part ?? 0 : 0;
+        /// <summary>What I can still play with there: my part or the chips in my hand, also money that the host has not counted yet. For the loan of the house.</summary>
+        public static decimal Left => _hand == null || !_hand.In ? 0 : Math.Max(Mine, _hand.Home);
+        /// <summary>What I would carry at this level, by the same rule as PotHand.Step.</summary>
+        internal static decimal Would(int level) { var row = In ? Page.Of(_me.Id) : null; if (row == null) return 0; decimal want = Math.Floor(level == 0 ? row.Part / 10 : level == 1 ? row.Part : level == 2 ? Math.Max(row.Part, Page.Worth / 2) : Page.Worth); return Math.Min(want, Hand + Page.Free); }
         /// <summary>For the tests: the host's own books.</summary>
         internal static PotDesk Desk => _desk;
 
@@ -105,9 +109,10 @@ namespace Lbc
         public static Reply Switch(bool on) { if (_desk == null) return Reply.No("Only the host can do that"); if (!Still) return Reply.No("Not while a bet is open. Finish the round first."); Send(0); return _desk.Switch(on, _host.Players.Any(p => (_host.AccountOf(p.Id)?.OnTables ?? 0) > 0)); }
         /// <summary>The most that can be put in: whole dollars, or everything.</summary>
         public static decimal Most => Math.Max(0, Purse.Balance);
+        /// <summary>Puts money in. Nothing is enough for somebody with an empty wallet: that one plays along without a share.</summary>
         public static bool Join(decimal amount)
         {
-            if (Wait != "" || amount <= 0 || amount > Most || !_hand.Join(Friends.NameOf(_me.Id), amount)) return false; if (_desk != null) Send(0); /* the pot has it before the wallet is saved without it */ amount = Math.Floor(amount * 100) / 100; Moved -= amount; Purse.Move(-amount, "pot", false); return true;
+            if (Wait != "" || amount < 0 || amount == 0 && In || amount > Most || !_hand.Join(Friends.NameOf(_me.Id), amount)) return false; if (_desk != null) Send(0); /* the pot has it before the wallet is saved without it */ amount = Math.Floor(amount * 100) / 100; Moved -= amount; Purse.Move(-amount, "pot", false); return true;
         }
         public static void Carry(int level) => _hand?.Carry(level);
         public static bool Leave() { if (Wait != "" || !In || Leaving) return false; _hand.Leave(); return true; }

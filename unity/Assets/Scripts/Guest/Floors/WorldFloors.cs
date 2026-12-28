@@ -8,7 +8,7 @@ namespace Lbc
     /// <summary>The plan file of an upper floor (assets/floor2.json): written like world.json around 0, moved to its place when it is read.</summary>
     [Serializable] public class UpperFloor
     {
-        public int floor, price; public decimal MaxBet => maxBet; public int maxBet; public string name, music; public Point spawn, lift, bar, piano; public Zone[] zones; public Solid[] solids; public Place[] seats, stands; public Plot[] plots; public RoomLight[] lights;
+        public int floor, price; public decimal MaxBet => maxBet; public int maxBet; public string name, music, chairs = "#16284A"; /* how many people are up here; what green and blue cloth turn into (hue) */ public int people = 60; public float[] cloth = { .635f, .74f }; public Point spawn, lift, bar, piano; public Zone[] zones; public Solid[] solids; public Place[] seats, stands; public Plot[] plots; public RoomLight[] lights;
         [NonSerialized] public bool[] Walls; [NonSerialized] public bool Seen; [NonSerialized] public GameObject Model; [NonSerialized] public Transform Lamps; [NonSerialized] public readonly List<Station> Tables = new List<Station>();
     }
 

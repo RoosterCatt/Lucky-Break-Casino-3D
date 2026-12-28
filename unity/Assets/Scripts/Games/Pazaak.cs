@@ -15,7 +15,7 @@ namespace Lbc.Games
     /// the dealer levels and the payouts are those of the 2D game.
     /// </summary>
     [Game("pazaak", "Pazaak")]
-    public sealed partial class Pazaak : Station
+    public sealed partial class Pazaak : Station, IWatched
     {
         private const float CardScale = 1.75f, Top = .802f;
         private static readonly float[] YouX = { 325, 450, 575 }, ThemX = { 1025, 1150, 1275 }, RowY = { 225, 390, 555 }, MineX = { 235, 360, 485, 610 }, FoeX = { 990, 1115, 1240, 1365 };
@@ -50,7 +50,7 @@ namespace Lbc.Games
 
         // ---- the screen table
 
-        private void Paint() { if (Visitor != null && !Fast) PaintDue = true; else { PaintDue = false; Repaint(); } }
+        private void Paint() { if ((Visitor != null || Far) && !Fast) PaintDue = true; else { PaintDue = false; Repaint(); } }
         protected override void Repaint() => _felt.Pad.Draw(Pal.Hex("#071019"), g =>
         {
             var cyan = Pal.Hex("#3FD8F0"); var amber = Pal.Hex("#F0A93C");
@@ -59,7 +59,7 @@ namespace Lbc.Games
             g.Sprite(Shapes.Soft, 100, 0, 700, 800, Pal.A(cyan, .09f)); g.Sprite(Shapes.Soft, 800, 0, 700, 800, Pal.A(amber, .07f));
             g.Outline(14, 14, g.W - 28, g.H - 28, 36, Pal.A(cyan, .6f));
 
-            Board(g, _you, YouX, _game.Player, "YOU", cyan); Board(g, _them, ThemX, _game.Dealer, "HOUSE", amber);
+            Board(g, _you, YouX, _game.Player, Far ? "PLAYER" : "YOU", cyan); Board(g, _them, ThemX, _game.Dealer, "HOUSE", amber);
             for (int i = 0; i < 3; i++) { Lamp(g, 196, RowY[i], i < _youSets); Lamp(g, 1404, RowY[i], i < _themSets); }
             foreach (var x in MineX) g.Outline(x - 57, HandY - 80, 114, 160, 12, Pal.A(cyan, .3f));
             foreach (var x in FoeX) g.Outline(x - 57, HandY - 80, 114, 160, 12, Pal.A(amber, .3f));
@@ -89,9 +89,9 @@ namespace Lbc.Games
         {
             var cyan = Pal.Hex("#3FD8F0"); var amber = Pal.Hex("#F0A93C");
             if (Busy) return ("...", amber);
-            if (_game.Phase == PazaakPhase.PlayerTurn) return ("YOUR TURN", cyan);
-            if (_game.Phase == PazaakPhase.MatchOver) return _game.PlayerWonMatch ? ("YOU WIN", Pal.Win) : ("HOUSE WINS", Pal.Lose);
-            return _game.LastSetResult == PazaakSetResult.PlayerWon ? ("SET: YOU", Pal.Win) : _game.LastSetResult == PazaakSetResult.DealerWon ? ("SET: HOUSE", Pal.Lose) : ("SET TIED", amber);
+            if (_game.Phase == PazaakPhase.PlayerTurn) return (Far ? "THINKING" : "YOUR TURN", cyan);
+            if (_game.Phase == PazaakPhase.MatchOver) return _game.PlayerWonMatch ? (Far ? "PLAYER WINS" : "YOU WIN", Pal.Win) : ("HOUSE WINS", Pal.Lose);
+            return _game.LastSetResult == PazaakSetResult.PlayerWon ? (Far ? "SET: PLAYER" : "SET: YOU", Pal.Win) : _game.LastSetResult == PazaakSetResult.DealerWon ? ("SET: HOUSE", Pal.Lose) : ("SET TIED", amber);
         }
 
         private void Board(Ui g, List<Shown> shown, float[] xs, PazaakSide side, string who, Color tone)
@@ -285,7 +285,7 @@ namespace Lbc.Games
             for (int i = 0; i < old.Count; i++) Move(old[i].Card.T, Emitter, CardObj.Rot(0, false), .32f, .06f, i * .025f);
             if (!Fast) yield return .7f;
             foreach (var s in old) Drop(s.Card);
-            _game.NextSet();
+            _game.NextSet(); Watched.Did(this, "x");
             yield return Reveal();
         }
 
@@ -294,17 +294,30 @@ namespace Lbc.Games
         private void Begin()
         {
             _bets.Remember(); ClearTable(); _stake = _ante.Amount; _settled = false; _owner = Session.Player;
-            _game = new PazaakGame(Rng, new PazaakDealer(_skill)); _game.StartMatch(_sideDeck); Run(Open());
+            Watched.New(this); _game = new PazaakGame(Watched.Rng(this), new PazaakDealer(_skill)); _game.StartMatch(_sideDeck); Watched.Did(this, "b;" + _stake.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";" + (int)_skill + ";" + string.Join(";", _sideDeck.Select(c => (int)c.Kind + "." + c.Value + "." + c.FlipA + "." + c.FlipB))); Run(Open());
         }
 
-        private void Act(Action<PazaakGame> action) { action(_game); Say("blip"); Run(Reveal()); }
+        // ---- a friend plays, see Net\Watched.cs
+        public IEnumerator Again(string step)
+        {
+            var p = step.Split(';'); switch (p[0])
+            {
+                case "b": ClearTable(); _settled = false; _stake = decimal.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture); _skill = (PazaakDifficulty)int.Parse(p[2]); _bets.Put(_ante, _stake); _game = new PazaakGame(Watched.Rng(this), new PazaakDealer(_skill)); _game.StartMatch(p.Skip(3).Select(c => c.Split('.').Select(int.Parse).ToArray()).Select(c => new PazaakCard((PazaakKind)c[0], c[1], c[2], c[3])).ToList()); return Open();
+                case "x": return Clearing();
+                case "c": Play_(int.Parse(p[1]), p[2] == "1", int.Parse(p[3])); return Reveal();
+                default: if (p[0] == "s") _game.Stand(); else _game.EndTurn(); Say("blip"); return Reveal();
+            }
+        }
+        public void AgainEnd() { NewMatch(); _stake = 0; _owner = null; }
+        private void Play_(int h, bool positive, int value) { int place = _places[h]; Drop(_flying); _flying = _hand[place]; _hand[place] = null; _places.RemoveAt(h); _game.PlayHandCard(h, positive, value); }
+
+        private void Act(bool stand) { if (stand) _game.Stand(); else _game.EndTurn(); Watched.Did(this, stand ? "s" : "t"); Say("blip"); Run(Reveal()); }
         private void Next() => Run(Clearing());
 
         private void Use(int h, bool positive, int value)
         {
             if (!_game.CanPlayHandCard || h < 0 || h >= _places.Count) return;
-            int place = _places[h]; Drop(_flying); _flying = _hand[place]; _hand[place] = null; _places.RemoveAt(h);
-            _game.PlayHandCard(h, positive, value); Run(Reveal());
+            Play_(h, positive, value); Watched.Did(this, "c;" + h + (positive ? ";1;" : ";0;") + value); Run(Reveal());
         }
 
         private void Settle()
@@ -434,7 +447,7 @@ namespace Lbc.Games
             {
                 bool over = total > PazaakLibrary.Target;
                 int hit = ui.Actions((over ? "End turn (bust)" : "End turn", true, Lbc.Act.Deal), (over ? "Stand (bust)" : "Stand on " + total, true, Lbc.Act.PzStand));
-                if (hit == 0) Act(g => g.EndTurn()); else if (hit == 1) Act(g => g.Stand());
+                if (hit == 0) Act(false); else if (hit == 1) Act(true);
                 string hint = over ? "Over 20: play a card that brings you back, or you lose the set" : _game.CanPlayHandCard && _places.Count > 0 ? "You may play one card from your hand" : "";
                 ui.Center(hint, ui.W / 2, ui.H - 126, 24, over ? Pal.Lose : Pal.Cream, Face.Bold);
             }
@@ -578,8 +591,8 @@ namespace Lbc.Games
                 Use(h, Rng.Next(0, 2) == 0, c.ChoosesValue ? (Rng.Next(0, 2) == 0 ? c.FlipA : c.FlipB) : 0); return;
             }
             int total = _game.Player.Total;
-            if (total <= 20 && (total >= 17 || Rng.Next(0, 30) == 0)) { _seen[8]++; Act(g => g.Stand()); }
-            else { _seen[9]++; Act(g => g.EndTurn()); }
+            if (total <= 20 && (total >= 17 || Rng.Next(0, 30) == 0)) { _seen[8]++; Act(true); }
+            else { _seen[9]++; Act(false); }
         }
     }
 }

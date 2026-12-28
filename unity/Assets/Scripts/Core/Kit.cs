@@ -20,6 +20,10 @@ namespace Lbc
 
         /// <summary>True when the model is in memory already; asks for nothing.</summary>
         public static bool Loaded(string model) => _models.TryGetValue(model, out var m) && m != null;
+        /// <summary>Nobody needs this model any more; Resources.UnloadUnusedAssets may take it.</summary>
+        internal static void Forget(string model) => _models.Remove(model);
+        /// <summary>Tables were taken away: this shelf kept the pictures of their felts alive, 370 MB for every floor. Whoever still shows one keeps its material; the next one is made again.</summary>
+        internal static void ForgetPads() => _pics.Clear();
         /// <summary>A model that was loaded in the background.</summary>
         public static void Known(string model, GameObject loaded) { if (loaded != null) _models[model] = loaded; }
 

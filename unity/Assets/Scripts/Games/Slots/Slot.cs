@@ -9,7 +9,7 @@ namespace Lbc.Games
 {
     /// <summary>The slot machines. Which one stands here comes from the plot's variant. Flow and money as in the 2D game's SlotMachineViewModel.</summary>
     [Game("slot", "Slot machine")]
-    public sealed class Slot : Station
+    public sealed class Slot : Station, IWatched
     {
         // places on the cabinet model (see slot_cabinet in tools/blender/machines.py)
         public const float Tilt = 8; public static readonly Vector3 ScreenAt = new Vector3(0, 1.25f + .006f * .139f, -.13f - .006f * .99f); private static readonly Vector3 DeckAt = new Vector3(0, .9447f, -.2537f); private static readonly Quaternion DeckTurn = Quaternion.Euler(90 - 29.93f, 0, 0);
@@ -100,13 +100,14 @@ namespace Lbc.Games
         {
             Clear(); _showPays = false; _win = 0; _hurry = false; _spinning = true; _leverT = 0; decimal denom = Denom, bet = Bet; int level = _level; _k.PaintWheel(bet); var force = _force; _force = Force.None; _credit = Session.ToBet - bet; _message = Cheer(); Say("slot_start");
             // everything is decided here, in the order of the 2D game
-            var result = SlotEngine.Spin(_m, Rng, denom, level); if (force == Force.Win) for (int i = 0; i < 20000 && (result.LineWins.Count < Math.Min(2, _m.LineCount) || result.TotalWin < bet * 2); i++) result = SlotEngine.Spin(_m, Rng, denom, level); if (_tall && (force == Force.Wheel || force == Force.Jackpot)) while (!FortuneRules.Starts(result)) result = SlotEngine.Spin(_m, Rng, denom, level);
+            Watched.New(this); var result = SlotEngine.Spin(_m, Watched.Rng(this), denom, level); if (force == Force.Win) for (int i = 0; i < 20000 && (result.LineWins.Count < Math.Min(2, _m.LineCount) || result.TotalWin < bet * 2); i++) result = SlotEngine.Spin(_m, Rng, denom, level); if (_tall && (force == Force.Wheel || force == Force.Jackpot)) while (!FortuneRules.Starts(result)) result = SlotEngine.Spin(_m, Rng, denom, level);
             var pots = Session.Player.CashLinkPots; decimal pot = PotCredits; CashLinkResult link = null; if (_m.CashLink != null) { link = CashLinkFeature.Roll(_m, Rng, pot); if (force == Force.Coins) for (int i = 0; i < 20000 && (link.TotalAward == 0 || link.CoinCount < 4); i++) link = CashLinkFeature.Roll(_m, Rng, pot); pot = link.BigMoneyPotAfter; }
             JackpotWin jackpot = _tall ? null : force == Force.Jackpot ? Jackpots.Award(_m, JackpotBank.HeadlineTier(_m).Name) : Jackpots.TryWin(_m, result.TotalBet, denom); FortuneRules.Turn wheel = null; decimal wheelCash = 0;
-            if (_tall && FortuneRules.Starts(result)) { wheel = force == Force.Jackpot ? new FortuneRules.Turn { Jackpot = true } : FortuneRules.Spin(Rng, bet); wheelCash = wheel.Times * bet; if (wheel.Jackpot) jackpot = Jackpots.Award(_k.Bank, FortuneRules.TopTier); }
+            if (_tall && FortuneRules.Starts(result)) { wheel = force == Force.Jackpot ? new FortuneRules.Turn { Jackpot = true } : FortuneRules.Spin(Watched.Rng(this), bet); wheelCash = wheel.Times * bet; if (wheel.Jackpot) jackpot = Jackpots.Award(_k.Bank, FortuneRules.TopTier); }
             var freeGames = _m.FreeGames != null && (FreeGamesFeature.Triggers(_m, Rng) || force == Force.Free) ? FreeGamesFeature.Play(_m, Rng) : null;
             decimal feature = ((link?.TotalAward ?? 0) + (freeGames?.TotalAward ?? 0)) * denom + wheelCash, total = result.TotalReturned + feature + (jackpot?.Amount ?? 0);
 
+            Watched.Did(this, string.Join(";", new[] { _denom, level, _credit, total, wheel != null && !wheel.Jackpot ? 1 : 0 }.Select(v => v.ToString(System.Globalization.CultureInfo.InvariantCulture))));
             yield return Turn(result); _result = result; _coins = link != null && link.CoinCount > 0 ? link.Grid : null; _lit = Winning(result); if (wheel != null) _lit.Add((0, 2)); _linesOn = _lit.Count > 0; _dirty = true; if (_coins != null) Say("chip_stack", .7f);
             if (wheel != null) { _message = "The big wheel is yours!"; _flash = 9; Say("slot_win_big"); yield return 1.2f; yield return BigWheel(wheel, bet); _wheelCash = wheelCash; }
             if (freeGames != null) yield return FreeGames(freeGames, denom);
@@ -239,26 +240,35 @@ namespace Lbc.Games
 
         // a guest plays here: real spins of the machine for the eye, no money of the player is touched. The reels are only shown on the few machines nearest to the eye.
         private static readonly Casino.Core.IRng GuestRng = new Casino.Core.SeededRng(11); private SlotScreen _guestScreen; private float _guestNext = 1, _guestCredit; private SpinResult _guestSpin; private float _guestWin, _guestFrom, _guestTo, _guestAt, _guestTime, _wheelRest; private FortuneRules.Turn _guestTurn; private bool _guestAgain; private decimal _wheelCash;
+        // ---- a friend plays, see Net\Watched.cs: the machine shows the spin of the friend the way it shows those of guests
+        private SpinResult _farSpin; private FortuneRules.Turn _farTurn; private decimal _farNet, _farBet; private float _farWin, _farCredit; private int _farDenom, _farLevel;
+        public System.Collections.IEnumerator Again(string step)
+        {
+            var p = step.Split(';').Select(x => decimal.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); for (int n = 0; n < 900 && (_guestSpin != null || _guestTurn != null); n++) yield return null; _guestSpin = null; _guestTurn = null;
+            _farDenom = Mathf.Clamp((int)p[0], 0, _m.Denominations.Count - 1); _farLevel = (int)p[1]; _farCredit = (float)p[2]; decimal denom = _m.Denominations[_farDenom]; var spin = SlotEngine.Spin(_m, Watched.Rng(this), denom, _farLevel); _farBet = spin.TotalBet; _farNet = p[3] - _farBet;
+            _farTurn = p[4] == 1 ? FortuneRules.Spin(Watched.Rng(this), _farBet) : null; _farWin = (float)(p[3] - (_farTurn == null ? 0 : _farTurn.Times * _farBet)); _farSpin = spin;
+        }
+        public void AgainEnd() { _farSpin = _guestSpin = null; _farTurn = _guestTurn = null; _guestCredit = _guestWin = 0; GuestGone(); }
         /// <summary>Called by the crowd every frame while a guest sits here.</summary>
         public void GuestTick(Person guest, float dt)
         {
             if (Seated || Fast) { GuestGone(); return; } var to = Root.position - Stage.Cam.transform.position; to.y = 0; float d = to.magnitude; bool seen = Vector3.Dot(to, Stage.Cam.transform.forward) > d * .4f, faces = Vector3.Dot(Root.forward, to) > 0; if (d > (_guestScreen != null ? 7.5f : 6.5f) || !seen || !faces) GuestGone(); else if (_guestScreen == null && _guestSpin == null) { _guestScreen = SlotScreen.Lend(this, _k); if (_guestScreen != null) { _guestScreen.Reels(_reelArray, (a, b) => 1); GuestPaint(); } }
-            if (_guestCredit <= 0) _guestCredit = GuestRng.Next(20, 400) * (float)_m.TotalBet(_m.Denominations[0], 1);
+            if (_guestCredit <= 0 && !Far) _guestCredit = GuestRng.Next(20, 400) * (float)_m.TotalBet(_m.Denominations[0], 1);
             if (_guestTurn != null) { GuestWheel(guest, dt, d); return; }
             if (_guestSpin != null)
             {
-                bool run = false; if (_guestScreen != null) { foreach (var r in _reelArray) { if (r.Step(dt) && d < 5) Say("slot_stop", .25f); run |= !r.Resting; } _guestScreen.Reels(_reelArray, (a, b) => 1); } if (run) return; float back = (float)_guestSpin.TotalReturned, bet = (float)_guestSpin.TotalBet; bool turn = _tall && FortuneRules.Starts(_guestSpin); _guestSpin = null; _guestWin = back; _guestCredit += back; _guestNext = UnityEngine.Random.Range(1.2f, 4.5f); if (turn) { GuestTurn(guest, bet); GuestPaint(); return; } if (back > bet * 5) { _flash = 2; guest.Feel(UnityEngine.Random.value < .5f ? Mood.Cheer : Mood.Clap, 1.6f); if (d < 12) Say("slot_win_small", .4f); } else if (back <= 0 && UnityEngine.Random.value < .06f) guest.Feel(Mood.Slump, 2.5f); GuestPaint(); return;
+                bool run = false; if (_guestScreen != null) { foreach (var r in _reelArray) { if (r.Step(dt) && d < 5) Say("slot_stop", .25f); run |= !r.Resting; } _guestScreen.Reels(_reelArray, (a, b) => 1); } if (run) return; float back = Far ? _farWin : (float)_guestSpin.TotalReturned, bet = (float)_guestSpin.TotalBet; bool turn = Far ? _farTurn != null : _tall && FortuneRules.Starts(_guestSpin); if (Far && !turn) Watched.Result(this, _farNet); _guestSpin = null; _guestWin = back; _guestCredit += back; _guestNext = UnityEngine.Random.Range(1.2f, 4.5f); if (turn) { GuestTurn(guest, bet); GuestPaint(); return; } if (back > bet * 5) { _flash = 2; guest.Feel(UnityEngine.Random.value < .5f ? Mood.Cheer : Mood.Clap, 1.6f); if (d < 12) Say("slot_win_small", .4f); } else if (back <= 0 && UnityEngine.Random.value < .06f) guest.Feel(Mood.Slump, 2.5f); GuestPaint(); return;
             }
-            if ((_guestNext -= dt) > 0) return; _guestSpin = SlotEngine.Spin(_m, GuestRng, _m.Denominations[0], 1); _guestCredit = Mathf.Max(0, _guestCredit - (float)_guestSpin.TotalBet); _guestWin = 0; if (_lever != null && UnityEngine.Random.value < .15f) { guest.Gesture(4); _leverT = -.25f; } else guest.Gesture(2); if (_guestScreen == null) return;
+            if (Far) { if (_farSpin == null) return; _guestSpin = _farSpin; _farSpin = null; _guestCredit = _farCredit; } else { if ((_guestNext -= dt) > 0) return; _guestSpin = SlotEngine.Spin(_m, GuestRng, _m.Denominations[0], 1); _guestCredit = Mathf.Max(0, _guestCredit - (float)_guestSpin.TotalBet); } _guestWin = 0; if (_lever != null && UnityEngine.Random.value < .15f) { guest.Gesture(4); _leverT = -.25f; } else guest.Gesture(2); if (_guestScreen == null) return;
             GuestPaint(); float stop = .55f, speed = _m.RowCount == 1 ? 15 : 25; for (int r = 0; r < _reelArray.Length; r++) { _reelArray[r].Start(_k, _m.Reels[r], _guestSpin.Stops[r], stop, speed); stop += .27f; }
         }
         /// <summary>A guest won a turn of the big wheel: the whole hall can see it.</summary>
-        private void GuestTurn(Person guest, float bet) { do _guestTurn = FortuneRules.Spin(GuestRng, (decimal)bet); while (_guestTurn.Jackpot); _guestAgain = false; guest.Gesture(2); guest.Feel(Mood.Cheer, 1.6f); GuestPush(_guestTurn.First, 9.5f); }
+        private void GuestTurn(Person guest, float bet) { if (Far) { _guestTurn = _farTurn; _farTurn = null; } else do _guestTurn = FortuneRules.Spin(GuestRng, (decimal)bet); while (_guestTurn.Jackpot); _guestAgain = false; guest.Gesture(2); guest.Feel(Mood.Cheer, 1.6f); GuestPush(_guestTurn.First, 9.5f); }
         private void GuestPush(int piece, float seconds) { _guestFrom = _wheelAngle; _guestTo = AngleFor(piece, _wheelAngle, 5); _guestAt = -1; _guestTime = seconds; _flash = seconds + 2; }
         private void GuestWheel(Person guest, float dt, float d)
         {
             _guestAt += dt; if (_guestAt < 0) return; SetWheel(Mathf.Lerp(_guestFrom, _guestTo, Roll(Mathf.Clamp01(_guestAt / _guestTime))), d < 12 ? .35f : 0); if (_guestAt < _guestTime + .6f) return; _wheelAngle %= 360;
-            if (_guestTurn.Second >= 0 && !_guestAgain) { _guestAgain = true; GuestPush(_guestTurn.Second, 8); return; } if (GameRoot.Testing && _wheel != null) { if (PieceAtTop() != _guestTurn.Last) GameRoot.Failed(this, new Exception("guest wheel stands on the wrong piece")); else Debug.Log("SOAK guest wheel at " + Plot.id + " stopped right"); } float won = _guestTurn.Times * (float)_m.TotalBet(_m.Denominations[0], 1); _guestTurn = null; _guestWin += won; _guestCredit += won; _guestNext = 4; _wheelRest = 5; guest.Feel(UnityEngine.Random.value < .5f ? Mood.Cheer : Mood.Clap, 2.4f); if (d < 14) Say("slot_win_big", .4f); GuestPaint();
+            if (_guestTurn.Second >= 0 && !_guestAgain) { _guestAgain = true; GuestPush(_guestTurn.Second, 8); return; } if (GameRoot.Testing && _wheel != null) { if (PieceAtTop() != _guestTurn.Last) GameRoot.Failed(this, new Exception("guest wheel stands on the wrong piece")); else Debug.Log("SOAK guest wheel at " + Plot.id + " stopped right"); } float won = _guestTurn.Times * (Far ? (float)_farBet : (float)_m.TotalBet(_m.Denominations[0], 1)); _guestTurn = null; if (Far) Watched.Result(this, _farNet); _guestWin += won; _guestCredit += won; _guestNext = 4; _wheelRest = 5; guest.Feel(UnityEngine.Random.value < .5f ? Mood.Cheer : Mood.Clap, 2.4f); if (d < 14) Say("slot_win_big", .4f); GuestPaint();
         }
         /// <summary>Draws everything once that a machine otherwise draws when somebody first comes near: that took up to a quarter of a second in the middle of a walk.</summary>
         public static void Warm(IEnumerable<Station> all)
@@ -273,7 +283,7 @@ namespace Lbc.Games
             foreach (var s in busy) s.GuestGone(); Pad.Keep(900, 300); Pad.Keep(SlotSkin.W, SlotSkin.H);
         }
         public void GuestGone() { if (_guestScreen == null) return; _guestScreen.Free(this); _guestScreen = null; foreach (var r in _reelArray) if (!r.Resting) { for (int i = 0; i < _reelArray.Length; i++) _reelArray[i].Show(_k, _m.Reels[i], 0, _m.RowCount); break; } }
-        private void GuestPaint() { if (_guestScreen == null) return; string credit = SlotSkin.Cash((decimal)Math.Round(_guestCredit, 2)), win = _guestWin > 0 ? SlotSkin.Cash((decimal)Math.Round(_guestWin, 2)) : ""; string text = _guestWin > 0 ? "You win " + win + "!" : "Good luck!"; _guestScreen.Back(credit + win + text, g => _k.Screen(g, _m.Denominations[0], 1, credit, win, text, _m.CashLink?.BigMoneySeedCredits ?? 0, false)); }
+        private void GuestPaint() { if (_guestScreen == null) return; string credit = SlotSkin.Cash((decimal)Math.Round(_guestCredit, 2)), win = _guestWin > 0 ? SlotSkin.Cash((decimal)Math.Round(_guestWin, 2)) : ""; string text = _guestWin > 0 ? "You win " + win + "!" : "Good luck!"; _guestScreen.Back(credit + win + text, g => _k.Screen(g, _m.Denominations[Far ? _farDenom : 0], Far ? Math.Max(1, _farLevel) : 1, credit, win, text, _m.CashLink?.BigMoneySeedCredits ?? 0, false)); }
 
         /// <summary>Nothing is drawn for machines behind the player; the sign changes less often far away.</summary>
         private bool InView() { var to = Root.position - Stage.Cam.transform.position; return to.sqrMagnitude < 4 || Vector3.Dot(to, Stage.Cam.transform.forward) > 0; }

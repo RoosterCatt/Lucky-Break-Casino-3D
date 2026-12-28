@@ -123,9 +123,11 @@ namespace Lbc
         }
         private static int Count(TableState s) { int n = 0; foreach (var x in s.Seats) if (x.Player != 0) n++; return n; }
         /// <summary>On the left under the money: the middle belongs to the table and to people who talk. Below it who plays along, in the colour of their chips.</summary>
+        private static int _signAt = -9; private static float _signH; /// <summary>Room that the sign takes up on the left in this picture.</summary>
+        internal static float SignRoom => Time.frameCount - _signAt <= 1 ? _signH : 0;
         private void Sign(Ui ui, string text, string sub, Color c, int sec = -1)
         {
-            float x = 26, y = TeamPot.In ? 212 : 142, w = 400, h = sub == "" ? 58 : 88; int n = 0; var s = State; if (s != null) foreach (var p in s.Seats) if (p.Player != 0 && p.Player != Friends.Me.Id) n++; ui.Panel(x, y, w, h + n * 30 + (n > 0 ? 8 : 0)); ui.Text(text, x + 20, y + 14, 28, Pal.Cream, 0, Face.Serif); if (sec >= 0) ui.Center(sec.ToString(), x + w - 42, y + 31, 40, c, Face.Digits); if (sub != "") ui.Text(sub, x + 20, y + 54, 20, Pal.Dim); if (n == 0) return; y += h;
+            float x = 26, y = GuestMob.Below, w = 400, h = sub == "" ? 58 : 88; int n = 0; var s = State; if (s != null) foreach (var p in s.Seats) if (p.Player != 0 && p.Player != Friends.Me.Id) n++; float high = h + n * 30 + (n > 0 ? 8 : 0); _signAt = Time.frameCount; _signH = high + 8; ui.Panel(x, y, w, high); ui.Text(text, x + 20, y + 14, 28, Pal.Cream, 0, Face.Serif); if (sec >= 0) ui.Center(sec.ToString(), x + w - 42, y + 31, 40, c, Face.Digits); if (sub != "") ui.Text(sub, x + 20, y + 54, 20, Pal.Dim); if (n == 0) return; y += h;
             foreach (var p in s.Seats) { if (p.Player == 0 || p.Player == Friends.Me.Id) continue; var k = Friends.ColourOf(p.Player); ui.Circle(x + 30, y + 13, 7, k); ui.Text(p.Name, x + 48, y + 2, 21, k, 0, Face.Bold); ui.Text((p.Away ? "away" : p.Stake > 0 ? Session.Money(p.Stake) : "no bet") + (p.Ready ? "  ready" : ""), x + w - 18, y + 2, 21, Pal.Dim, 1); y += 30; }
         }
     }
