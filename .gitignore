@@ -1,0 +1,45 @@
+# Only what builds the game goes on GitHub. Everything at the top is left out unless it is named below.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/CREDITS.md
+!/Directory.Build.props
+!/src/
+!/tests/
+!/assets/
+!/unity/
+!/tools/
+
+# The untouched downloads behind the sounds and people: CREDITS.md names them all.
+/assets/_sources/
+/assets/audio/_src/
+/assets/audio/_calculated/
+
+# Unity: the project itself. The big files in Resources are copies of assets, made by tools\unity.ps1 sync.
+/unity/*
+!/unity/Assets/
+!/unity/Packages/
+!/unity/ProjectSettings/
+/unity/Assets/Resources/*
+!/unity/Assets/Resources/fonts/
+!/unity/Assets/Resources/fonts.meta
+
+# Tools: only what builds, tests and packs.
+/tools/*
+!/tools/quick/
+!/tools/heavy.ps1
+!/tools/newbase.ps1
+!/tools/package.ps1
+!/tools/quick.ps1
+!/tools/release.ps1
+!/tools/rules.ps1
+!/tools/rules_shared.ps1
+!/tools/unity.ps1
+
+# Build output, never.
+bin/
+obj/
+TestResults/
+.vs/
+*.user

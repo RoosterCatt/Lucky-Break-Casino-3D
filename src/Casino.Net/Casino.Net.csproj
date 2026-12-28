@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Playing together: host, client, movement, shared tables. No packages; only the password is worked out on another thread.
+       netstandard2.1 is for Unity, net10.0 for the tests. -->
+  <PropertyGroup>
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0;netstandard2.1</TargetFrameworks>
+    <LangVersion>9</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Casino.Core.Linked\Casino.Core.csproj" />
+    <InternalsVisibleTo Include="Casino.Net.Tests" />
+  </ItemGroup>
+</Project>

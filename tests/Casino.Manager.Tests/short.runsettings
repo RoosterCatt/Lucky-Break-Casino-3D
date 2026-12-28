@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <!-- The plain test run leaves the long balance sweeps out. To run them, set the property Long=true (see the project file). -->
+    <TestCaseFilter>Category!=Long</TestCaseFilter>
+    <MaxCpuCount>4</MaxCpuCount>
+  </RunConfiguration>
+  <xUnit><MaxParallelThreads>4</MaxParallelThreads></xUnit>
+</RunSettings>

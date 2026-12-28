@@ -1,0 +1,58 @@
+{
+  "person_man": {
+    "hip": 0.915,
+    "knee": 0.49,
+    "shoulder": 1.348,
+    "elbow": 1.082,
+    "neck": 1.465,
+    "height": 1.78
+  },
+  "person_woman": {
+    "hip": 0.88,
+    "knee": 0.47,
+    "shoulder": 1.272,
+    "elbow": 1.02,
+    "neck": 1.382,
+    "height": 1.68
+  },
+  "person_dealer": {
+    "hip": 0.915,
+    "knee": 0.49,
+    "shoulder": 1.348,
+    "elbow": 1.082,
+    "neck": 1.465,
+    "height": 1.78
+  },
+  "person_guard": {
+    "hip": 0.915,
+    "knee": 0.49,
+    "shoulder": 1.342,
+    "elbow": 1.082,
+    "neck": 1.465,
+    "height": 1.78
+  },
+  "person_bartender": {
+    "hip": 0.915,
+    "knee": 0.49,
+    "shoulder": 1.348,
+    "elbow": 1.082,
+    "neck": 1.465,
+    "height": 1.78
+  },
+  "person_man2": {
+    "hip": 0.9,
+    "knee": 0.48,
+    "shoulder": 1.33,
+    "elbow": 1.066,
+    "neck": 1.45,
+    "height": 1.78
+  },
+  "person_woman2": {
+    "hip": 0.88,
+    "knee": 0.47,
+    "shoulder": 1.272,
+    "elbow": 1.02,
+    "neck": 1.382,
+    "height": 1.68
+  }
+}

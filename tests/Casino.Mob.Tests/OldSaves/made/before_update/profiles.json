@@ -1,0 +1,66 @@
+[
+  {
+    "Id": 1,
+    "Name": "Player 1",
+    "Wallet": {
+      "Balance": 12348.753333333333333333333333,
+      "Debt": 0,
+      "LifetimeWon": 12251.753333333333333333333333,
+      "LifetimeLost": 3.0,
+      "RoundsPlayed": 4,
+      "StartingBalance": 100
+    },
+    "ChipColor": "#C0392B",
+    "CashLinkPots": {
+      "mini": 101.1234567890123
+    }
+  },
+  {
+    "Id": 2,
+    "Name": "Player 2",
+    "Wallet": {
+      "Balance": 109.84333333333333333333333333,
+      "Debt": 102.04,
+      "LifetimeWon": 12.833333333333333333333333333,
+      "LifetimeLost": 102.99,
+      "RoundsPlayed": 5,
+      "StartingBalance": 100
+    },
+    "ChipColor": "#C0392B",
+    "CashLinkPots": {
+      "mini": 102.1234567890123
+    }
+  },
+  {
+    "Id": 3,
+    "Name": "Player 3",
+    "Wallet": {
+      "Balance": 1000000008.3233333333333333333,
+      "Debt": 0,
+      "LifetimeWon": 999999912.8233333333333333333,
+      "LifetimeLost": 4.5,
+      "RoundsPlayed": 6,
+      "StartingBalance": 100
+    },
+    "ChipColor": "#C0392B",
+    "CashLinkPots": {
+      "mini": 103.1234567890123
+    }
+  },
+  {
+    "Id": 4,
+    "Name": "High Roller",
+    "Wallet": {
+      "Balance": 115.75000000000000000000000000,
+      "Debt": 103.09,
+      "LifetimeWon": 20.250000000000000000000000000,
+      "LifetimeLost": 1004.5,
+      "RoundsPlayed": 7,
+      "StartingBalance": 1000
+    },
+    "ChipColor": "#C0392B",
+    "CashLinkPots": {
+      "mini": 104.1234567890123
+    }
+  }
+]

@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath Condition="'$(ArtifactsPath)'==''">$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PathMap>$(MSBuildThisFileDirectory)=./</PathMap> <!-- no folder names of this PC in the finished files -->
+  </PropertyGroup>
+</Project>

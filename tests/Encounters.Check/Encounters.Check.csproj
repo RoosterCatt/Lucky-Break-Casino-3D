@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks the encounter texts and the engine without Unity: dotnet run -c Release -->
+  <PropertyGroup><OutputType>Exe</OutputType><LangVersion>latest</LangVersion><Nullable>disable</Nullable></PropertyGroup>
+  <ItemGroup><Compile Include="..\..\unity\Assets\Scripts\Guest\Encounters\Script.cs;..\..\unity\Assets\Scripts\Guest\Encounters\Engine.cs;..\..\unity\Assets\Scripts\Guest\Encounters\Lines*.cs;..\..\unity\Assets\Scripts\Guest\Encounters\Regulars.cs" /></ItemGroup>
+</Project>

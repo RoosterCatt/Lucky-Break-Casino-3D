@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The rules of the 2D game, compiled from its own source files. The 2D project is never written to.
+       net10.0 is for tests, netstandard2.1 is the version Unity loads. -->
+  <PropertyGroup>
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0;netstandard2.1</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Casino.Core</AssemblyName>
+    <RootNamespace>Casino.Core</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DebugType>portable</DebugType>
+    <CoreSource>$(MSBuildThisFileDirectory)..\Casino.Core\</CoreSource> <!-- the rules, shared with the 2D game -->
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(CoreSource)**\*.cs" Exclude="$(CoreSource)bin\**;$(CoreSource)obj\**;$(CoreSource)Poker\UltimateHoldem.cs;$(CoreSource)Blackjack\BlackjackGame.cs;$(CoreSource)Pazaak\PazaakGame.cs" LinkBase="Rules" />
+    <Compile Include="Changed\UltimateHoldem.cs" /> <!-- made by tools\rules.ps1: a straight pays 4 to 1 on Trips -->
+    <Compile Include="Changed\BlackjackGame.cs;Changed\PazaakGame.cs" /> <!-- made by tools\rules_shared.ps1: seven boxes, two people at Pazaak -->
+    <Compile Include="Polyfills\**\*.cs" Condition="'$(TargetFramework)'=='netstandard2.1'" />
+  </ItemGroup>
+</Project>

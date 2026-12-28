@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the game scripts without Unity, against the DLLs of the last Unity build (play\). See tools\quick.ps1. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>Assembly-CSharp</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>CS0649;CS0169;CS0414;MSB3277;CS8632;CS0618</NoWarn>
+    <DefineConstants>UNITY_STANDALONE;UNITY_STANDALONE_WIN;UNITY_6000_3_OR_NEWER</DefineConstants>
+    <Base Condition="'$(Base)'==''">$(MSBuildThisFileDirectory)..\..\play</Base>
+    <Managed>$(Base)\LuckyBreakCasino3D_Data\Managed\</Managed>
+    <Scripts>$(MSBuildThisFileDirectory)..\..\unity\Assets\Scripts\</Scripts>
+    <Only></Only>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Scripts)**\*.cs" Condition="'$(Only)'==''" />
+    <Compile Include="$(Scripts)Core\**\*.cs;$(Scripts)Guest\**\*.cs;$(Scripts)Owner\**\*.cs" Condition="'$(Only)'!=''" />
+    <Compile Include="@(OnlyFile->'$(Scripts)%(Identity)')" Condition="'$(Only)'!=''" />
+    <Reference Include="$(Managed)*.dll" Exclude="$(Managed)Assembly-CSharp.dll;$(Managed)mscorlib.dll;$(Managed)netstandard.dll;$(Managed)System*.dll;$(Managed)Mono*.dll;$(Managed)Microsoft*.dll;$(Managed)Casino.*.dll" Private="false" />
+    <Reference Include="$(MSBuildThisFileDirectory)..\..\unity\Assets\Plugins\Rules\*.dll" Private="false" />
+  </ItemGroup>
+</Project>
