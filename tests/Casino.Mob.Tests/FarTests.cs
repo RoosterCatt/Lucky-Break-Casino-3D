@@ -58,6 +58,15 @@ public class FarTests
 
 public class FarFloorTests
 {
+    [Fact]
+    public void After_a_guard_brought_a_friend_down_the_first_ride_to_a_new_floor_is_free_once_the_bar_is_at_Watched()
+    {
+        var g = House(1000, 60_000); Assert.True(g.Ride(2, 2).Ok); g.Warned(2, 45, 1); if (!g.MustGoDown(2)) g.Warned(2, 20, 2); Assert.True(g.MustGoDown(2)); Assert.True(g.BroughtDown(2).Ok);
+        Assert.False(g.CanRide(2, 3).Ok); g.AddObserver(EyeKind.Camera, "Camera 1", .6, 1, 2, 30); for (int i = 0; i < 300 && g.StageOf(2) > Stage.Watched; i++) { g.Move(2, 1, 1); g.Tick(.3); g.Do(2, Deed.Tip, 1); } Assert.True(g.StageOf(2) == Stage.Watched, g.StageOf(2) + " " + g.Danger(2));
+        for (int i = 0; i < 20 && g.Player(2).Talk != null; i++) { Assert.False(g.CanRide(2, 3).Ok); g.Answer(2, 0); } Assert.True(g.StageOf(2) == Stage.Watched, "after the talk: " + g.StageOf(2) + " " + g.Danger(2)); var m = GuestGame.Mirror(g.Picture()); string say = $"danger {g.Danger(2)}, talk {g.Player(2).Talk != null}, hunt {g.HuntFor(2) != null}, place {g.Player(2).Place}, open {m.Floors.Open}: ";
+        Assert.True(g.CanRide(2, 3).Ok, say + g.CanRide(2, 3).Message); Assert.True(m.CanRide(2, 3).Ok, "mirror, " + say + m.CanRide(2, 3).Message); Assert.False(m.CanRide(2, 2).Ok);
+    }
+
     private static GuestGame House(decimal host, decimal friend) { var g = GuestGame.New(new Casino.Core.SeededRng(5)); g.UseFloors(); g.AddPlayer(1, "Ruby", host); g.AddPlayer(2, "Vance", friend); g.Go(1, Place.Floor); g.Go(2, Place.Floor); g.OwnMoney(1, host); g.Floors.Visitor(2); g.OwnMoney(2, friend); return g; }
 
     [Fact]
