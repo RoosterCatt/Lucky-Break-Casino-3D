@@ -165,7 +165,7 @@ namespace Lbc
             Station.Fast = true; Time.captureDeltaTime = .1f; Go("GuestMode"); var g = (GuestMode)Mode;
             foreach (string item in list.Split(';'))
             {
-                var kv = item.Split(':'); if (kv[0] == "up") { Session.Wallet.ApplyRound(0, 200000); Floors.Jump(int.Parse(kv[1])); yield return null; yield return null; continue; } /* what follows is on this floor */ int want = int.Parse(kv[1]); var s = Stations.FirstOrDefault(x => x.Plot.id == kv[0]); if (s == null) { Debug.LogError("SOAK no station " + kv[0]); _failures++; continue; }
+                var kv = item.Split(':'); if (kv[0] == "up") { g.StandUp(); /* the chair goes away with its floor */ Session.Wallet.ApplyRound(0, 200000); Floors.Jump(int.Parse(kv[1])); yield return null; yield return null; continue; } /* what follows is on this floor */ int want = int.Parse(kv[1]); var s = Stations.FirstOrDefault(x => x.Plot.id == kv[0]); if (s == null) { Debug.LogError("SOAK no station " + kv[0]); _failures++; continue; }
                 g.StandUp(); g.SitAt(s, 0); int from = s.Rounds, stuck = 0, last = from, bad = _failures; decimal staked = 0, back = 0; Action<decimal, decimal, bool> note = (a, b, c) => { staked += a; back += b; }; Session.RoundDone += note; int frames = 0; decimal start = Session.Balance, borrowed = 0, purse = Purse.Total;
                 while (s.Rounds - from < want && frames < want * 400 + 2000)
                 {

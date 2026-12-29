@@ -309,7 +309,8 @@ namespace Lbc
         /// <summary>A short message at the top of the screen.</summary>
         public void Toast(string s, Color? c = null, float seconds = 3) { _notes.RemoveAll(n => n.S == s); if (_notes.Count > 2) _notes.RemoveAt(0); _notes.Add(new Note { S = s, C = c ?? Pal.Cream, Life = seconds }); }
         public void ClearToasts() => _notes.Clear(); /// <summary>Messages are on the screen now.</summary>
-        public bool Noted => _notes.Count > 0;
+        public bool Noted => _notes.Count > 0; /// <summary>For the tests: what they say.</summary>
+        internal string Notes => string.Join(" / ", _notes.Select(n => n.S));
         public void Toasts()
         {
             if (GuestMob.Quiet || GuestMob.WholePage || PauseMenu.OnPot) return; /* they wait until the page is closed */ bool page = GuestMob.PageOpen; float y = page ? 8 : 130; for (int i = _notes.Count - 1; i >= (page ? Mathf.Max(0, _notes.Count - 1) : 0); i--)

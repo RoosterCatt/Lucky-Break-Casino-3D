@@ -39,7 +39,7 @@ namespace Lbc.Games
         private static Vector3 In(int seat, float d) => Quaternion.Euler(0, Yaw(seat), 0) * new Vector3(0, 0, d);
         private int Me => Seated ? PlayerSeat : -1;
 
-        private void Arrange() { if (_bets == null) return; if (!_slots) { for (int i = 0; i < 2; i++) _bets.Shift(_bets.Spots[i], HalfMoon.Px(BetAt(i == 0 ? -BoxX : BoxX))); } else { _bets.Shift(_bets.Spots[0], HalfMoon.Px(At(Mathf.Max(0, Me), BetT))); if (_second < 0) _bets.Put("right", 0); _bets.Shift(_bets.Spots[1], _second < 0 ? new Vector2(-900, -900) : HalfMoon.Px(At(_second, BetT))); } }
+        private void Arrange() { if (_bets == null) return; _bets.Spots[1].Hidden = _slots && _second < 0; /* no free chair, no second circle: it must not be hit beside the table either */ if (!_slots) { for (int i = 0; i < 2; i++) _bets.Shift(_bets.Spots[i], HalfMoon.Px(BetAt(i == 0 ? -BoxX : BoxX))); } else { _bets.Shift(_bets.Spots[0], HalfMoon.Px(At(Mathf.Max(0, Me), BetT))); if (_second < 0) _bets.Put("right", 0); _bets.Shift(_bets.Spots[1], _second < 0 ? new Vector2(-900, -900) : HalfMoon.Px(At(_second, BetT))); } }
         /// <summary>With guests at the table the second circle is the nearest one of a free chair.</summary>
         private void SecondCircle(TableState s) { int k = _company || !Seated ? -1 : SharedBlackjack.Second(s.Seats, Me, true); if (k == _second) return; _second = k; if (_slots) Arrange(); }
         /// <summary>Alone: the table as in single player. With company, or seen from outside: a circle for every chair. Only changes while no cards lie there.</summary>

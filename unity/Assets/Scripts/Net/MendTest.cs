@@ -47,7 +47,7 @@ namespace Lbc
         {
             GuestMob.NoCard(); yield return Meet(s + " go"); int other = Friends.Me.Players.First(p => p.Id != Friends.Me.Id).Id; switch (s)
             {
-                case "mendthree": yield return See(!host, "threecard", false); yield return See(host, "threecard", false); break;
+                case "mendthree": Floors.Jump(2); yield return Rest(2); yield return Meet("three up"); /* the table stands on floor 2 */ yield return See(!host, "threecard", false); yield return See(host, "threecard", false); break;
                 case "mendsee": foreach (string kind in new[] { "scoundrel", "pazaak", "ultimate", "slot" }) yield return See(!host, kind, false); yield return See(host, "scoundrel", true); yield return See(host, "pazaak", true); break;
                 case "mendsign":
                     {
