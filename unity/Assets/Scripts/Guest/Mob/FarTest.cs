@@ -140,6 +140,7 @@ namespace Lbc
         /// <summary>Host and friend on two different upper floors, in every order. The people of the floor nobody is on go home, those of the other two stay.</summary>
         private static IEnumerator StepThird(bool host)
         {
+            if (host) { for (int i = 0; i < 300 && GuestMob.Mob.Danger(_farWho) > 35; i++) { GuestMob.Do(m => { m.Do(_farWho, Deed.Tip, 1); return 0; }); yield return Rest(.1f); } Check(GuestMob.Mob.Danger(_farWho) <= 35, $"the house has calmed down about the friend: {GuestMob.Mob.Danger(_farWho):0}, about me {GuestMob.Mob.Danger(Mayhem.Local):0}"); } yield return Meet("third calm"); /* after the step with the guard the lift is shut for a while: that is the rule */
             int n = 0; foreach (var (h, f) in new[] { (1, 3), (2, 3), (3, 2), (3, 3), (3, 1), (1, 1) })
             {
                 string at = $"third {++n}"; if (host) { if (Floors.Now != h) yield return Lift(h); if (h > 1) Guest.StandBefore(Shareds(h)[0]); else Guest.Put(Vector3.zero, 180); } yield return Meet(at + " host"); if (!host) { if (Floors.Now != f) yield return Lift(f); if (f > 1) Guest.StandBefore(Shareds(f)[0]); else Guest.Put(Vector3.zero, 180); } yield return Meet(at + " both");
