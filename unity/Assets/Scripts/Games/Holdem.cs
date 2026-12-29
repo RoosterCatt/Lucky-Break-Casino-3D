@@ -13,7 +13,7 @@ namespace Lbc.Games
     /// as in the 2D game. The player sits down with the whole bankroll; each hand is booked once, when it ends.
     /// </summary>
     [Game("poker", "Texas Hold'em")]
-    public sealed class Holdem : Station
+    public sealed partial class Holdem : Station
     {
         /// <summary>Chips standing on the felt, a column for each value.</summary>
         private sealed class Pile
@@ -68,13 +68,13 @@ namespace Lbc.Games
         public override string Info => "No-limit, blinds $0.50 / $1, five house regulars";
         public override (Vector3 eye, Vector3 look)[] Views => new[]
         {
-            (new Vector3(0, 1.98f, -1.66f), new Vector3(0, .74f, -.06f)),
-            (new Vector3(0, 2.55f, -.9f), new Vector3(0, .8f, -.04f)),
+            Turned((new Vector3(0, 1.98f, -1.66f), new Vector3(0, .74f, -.06f))),
+            Turned((new Vector3(0, 2.55f, -.9f), new Vector3(0, .8f, -.04f))),
         };
         // wide enough to see all the seats on any screen shape
         public override float Fov => 2 * Mathf.Rad2Deg * Mathf.Atan(Mathf.Max(.4877f, 1.08f / Mathf.Max(1, Stage.Cam.aspect)));
         public override float TalkTop => 94;
-        public override bool CanLeave => _over && !Busy;
+        public override bool CanLeave => Net != null ? !_open || Folded_ : _over && !Busy;
         public override string LeaveReason => "Finish the hand first";
 
         private PokerSeat Me => _table.Seats[0];
@@ -97,7 +97,7 @@ namespace Lbc.Games
             Kit.Canvas(_button, "canvas_face", face.Texture); _button.SetActive(false);
         }
 
-        private void Paint() => _felt.Pad.Draw(Floors.Cloth(Plot, Pal.Hex("#0C5236")), g =>
+        private void Paint(int face = 0) => _felt.Pad.Draw(Floors.Cloth(Plot, Pal.Hex("#0C5236")), g =>
         {
             g.Sprite(Shapes.Soft, -100, -200, g.W + 200, g.H + 400, Floors.Cloth(Plot, new Color(.12f, .55f, .36f, .5f)));
             void Oval(float rx, float ry, float thick, Color c)
@@ -110,13 +110,14 @@ namespace Lbc.Games
                 }
             }
             Oval(806, 362, 7, Pal.A(Pal.Gold, .85f)); Oval(786, 344, 2, Pal.A(Pal.Gold, .45f));
-            for (int i = 0; i < 5; i++) { var p = Px(new Vector2((i - 2) * .128f, .02f)); g.Outline(p.x - 49, p.y - 67, 98, 134, 12, Pal.A(Pal.Cream, .3f)); }
+            for (int i = 0; i < 5; i++) { bool side = face % 180 != 0; var p = Px(side ? new Vector2(0, .02f + (i - 2) * .128f) : new Vector2((i - 2) * .128f, .02f)); float w = side ? 134 : 98, h = side ? 98 : 134; g.Outline(p.x - w / 2, p.y - h / 2, w, h, 12, Pal.A(Pal.Cream, .3f)); }
+            if (face % 180 != 0) return; // the cards lie where the name would be
             g.Center("LUCKY BREAK", g.W / 2, 708, 74, Pal.A(Pal.Gold, .8f), Face.Serif);
             g.Center("NO-LIMIT HOLD'EM    BLINDS $0.50 / $1", g.W / 2, 762, 27, Pal.A(Pal.Cream, .6f), Face.Bold);
         });
         private Vector2 Px(Vector2 at) => new Vector2((at.x / 2.7f + .5f) * _felt.W, (.5f - at.y / 1.5f) * _felt.H);
 
-        protected override void OnSit() => Open();
+        protected override void OnSit() { if (Net == null) Open(); }
 
         private void Open()
         {
@@ -125,15 +126,19 @@ namespace Lbc.Games
             var seats = new List<PokerSeat> { new PokerSeat(Session.Player.Name, Session.ToBet, isHuman: true) };
             seats.AddRange(names.Select(n => new PokerSeat(n, BotBuyIn, isHuman: false)));
             _table = new HoldemTable(seats, SmallBlind, BigBlind, Rng);
-            string[] models = { "person_man", "person_woman", "person_man2", "person_woman2" };
             for (int i = 1; i < 6; i++)
             {
-                int n = Array.IndexOf(BotNames, names[i - 1]); var chair = _seats[i];
-                var p = _people[i] = Person.Make(models[n % 4], Root, chair.localPosition, chair.localEulerAngles.y, 977 + n * 31);
-                p.SeatHeight = .48f; p.Pose = Pose.Sit; Crowd.Hands(p, chair.position, chair.forward, this, .045f, false);
+                Regular(i, names[i - 1]);
             }
             for (int i = 0; i < 6; i++) { _hole[i] = new List<CardObj>(); _stacks[i] = new Pile(Root, At(StackAt[i])); _bets[i] = new Pile(Root, At(BetAt[i])); _stacks[i].Set(seats[i].Stack); _said[i] = ""; }
             _pot = new Pile(Root, PotAt);
+        }
+
+        private void Regular(int seat, string name)
+        {
+            string[] models = { "person_man", "person_woman", "person_man2", "person_woman2" }; int n = Mathf.Max(0, Array.IndexOf(BotNames, name)); var chair = _seats[seat];
+            var p = _people[seat] = Person.Make(models[n % 4], Root, chair.localPosition, chair.localEulerAngles.y, 977 + n * 31);
+            p.SeatHeight = .48f; p.Pose = Pose.Sit; Crowd.Hands(p, chair.position, chair.forward, this, .045f, false);
         }
 
         private void Close()
@@ -144,8 +149,8 @@ namespace Lbc.Games
             _pot.Destroy(); _button.SetActive(false); _table = null;
         }
 
-        protected override decimal AtRisk => Me.Committed;
-        protected override void OnLeave() => Close();
+        protected override decimal AtRisk => Net != null ? _open ? _put[PlayerSeat] : 0 : Me.Committed;
+        protected override void OnLeave() { if (Net == null) Close(); else NetUp(); }
 
         private void ClearCards()
         {
@@ -384,14 +389,7 @@ namespace Lbc.Games
             decimal committed = Me.Committed, returned = Winnings(0), net = returned - committed;
             var winners = Enumerable.Range(0, 6).Where(i => Won(i) > 0).OrderByDescending(Won).ToList();
             foreach (int w in winners) { _said[w] = "wins " + Session.Money(Won(w)); if (w != 0) _people[w]?.Gesture(1); }
-            string names = string.Join(" and ", winners.Select(k => k == 0 ? "you" : _table.Seats[k].Name));
-            // one hand name only if every winner holds it (side pots can go to different hands)
-            var hands = _result.WentToShowdown ? winners.Select(HandOf).Distinct().ToList() : new List<string>();
-            string hand = hands.Count == 1 ? hands[0] : null, with = hand != null ? " with " + hand : "";
-            if (winners.Count == 0) _banner = "Hand over";
-            else if (!winners.Contains(0)) _banner = names + (winners.Count > 1 ? " win" : " wins") + (_result.WentToShowdown ? with : ", everyone folded");
-            else if (!_result.WentToShowdown) _banner = "Everyone folds. The pot is yours";
-            else _banner = winners.Count > 1 ? "Pot shared by " + names : "You win" + with;
+            _banner = Ending(winners, 0, _result.WentToShowdown, k => _table.Seats[k].Name, HandOf);
             if (GameRoot.Testing)
             {
                 if (_result.WentToShowdown) _showdowns++; if (winners.Count > 1) _splits++; if (_result.Pots.Count > 1) _sidePots++; if (net > 0) _wins++; else if (net < 0) _losses++;
@@ -406,6 +404,19 @@ namespace Lbc.Games
             }
         }
 
+        /// <summary>The line at the top after a hand.</summary>
+        private static string Ending(List<int> winners, int me, bool shown, Func<int, string> name, Func<int, string> handOf)
+        {
+            string names = string.Join(" and ", winners.Select(k => k == me ? "you" : name(k)));
+            // one hand name only if every winner holds it (side pots can go to different hands)
+            var hands = shown ? winners.Select(handOf).Distinct().ToList() : new List<string>();
+            string hand = hands.Count == 1 ? hands[0] : null, with = hand != null ? " with " + hand : "";
+            if (winners.Count == 0) return "Hand over";
+            if (!winners.Contains(me)) return names + (winners.Count > 1 ? " win" : " wins") + (shown ? with : ", everyone folded");
+            if (!shown) return "Everyone folds. The pot is yours";
+            return winners.Count > 1 ? "Pot shared by " + names : "You win" + with;
+        }
+
         private void Act(PokerAction action)
         {
             if (!MyTurn) return;
@@ -413,13 +424,14 @@ namespace Lbc.Games
             Run(Advance(r, _gen));
         }
 
-        private decimal Clamp(decimal to) { var o = _table.Options(); return Math.Min(Math.Max(Math.Round(to, 2), o.MinRaiseTo), o.MaxRaiseTo); }
+        private decimal PotNow => Net != null ? Net.State.Pot : _table.Pot;
+        private decimal Clamp(decimal to) { var o = Net != null ? NetOptions(Net.State) : _table.Options(); return Math.Min(Math.Max(Math.Round(to, 2), o.MinRaiseTo), o.MaxRaiseTo); }
 
         // ---------------------------------------------------------------- the interface
 
         public override void Play(Ui ui, float dt)
         {
-            if (_table == null) return;
+            if (Net != null) { NetPlay(ui); return; } if (_table == null) return;
             if (_over && !Busy && Me.Stack != Session.ToBet && _result == null) _stacks[0].Set(Session.ToBet);
             Labels(ui);
             if (_banner.Length > 0 || !_over)
@@ -475,9 +487,20 @@ namespace Lbc.Games
             float now = ui.Slider(x + 30, y + 62, w - 60, value, o.IsOpeningBet ? "Bet" : "Raise to", Session.Money(_raiseTo));
             if (Mathf.Abs(now - value) > .0005f) _raiseTo = now >= .999f ? o.MaxRaiseTo : Clamp(Math.Round((o.MinRaiseTo + (o.MaxRaiseTo - o.MinRaiseTo) * (decimal)now) * 2) / 2);
             float bw = (w - 60 - 24) / 3, by = y + 102;
-            if (ui.Button(x + 30, by, bw, 52, "Half pot", true, Lbc.Act.HalfPot)) _raiseTo = Clamp(_table.Pot * .5m + o.CallAmount);
-            if (ui.Button(x + 42 + bw, by, bw, 52, "Pot", true, Lbc.Act.Pot)) _raiseTo = Clamp(_table.Pot + o.CallAmount);
+            if (ui.Button(x + 30, by, bw, 52, "Half pot", true, Lbc.Act.HalfPot)) _raiseTo = Clamp(PotNow * .5m + o.CallAmount);
+            if (ui.Button(x + 42 + bw, by, bw, 52, "Pot", true, Lbc.Act.Pot)) _raiseTo = Clamp(PotNow + o.CallAmount);
             if (ui.Button(x + 54 + bw * 2, by, bw, 52, "All in", true, Lbc.Act.AllIn)) _raiseTo = o.MaxRaiseTo;
+        }
+
+        /// <summary>Highest place of a name plate: on the left it stays below the bar that shows who watches the player.</summary>
+        private static float PlateTop(float x) => x < 340 ? Mathf.Max(136, GuestMob.Below + 8) : 136;
+
+        /// <summary>The player's own plate, bottom left.</summary>
+        private static void MyPlate(Ui ui, string name, decimal stack, string say, bool won, bool lit)
+        {
+            float x = 30, y = ui.H - (Friends.On ? 156 : 140); /* with friends the line with the keys lies below it */ ui.Panel(x, y, 300, 112); if (lit) ui.Outline(x - 2, y - 2, 304, 116, 18, won ? Pal.Win : Pal.Gold);
+            ui.Text(name, x + 20, y + 12, 26, Pal.Cream, 0, Face.Bold); ui.Text("Stack " + Session.Money(stack), x + 20, y + 46, 24, Pal.Cream, 0, Face.Digits);
+            if (!string.IsNullOrEmpty(say)) ui.Text(say, x + 20, y + 78, 22, won ? Pal.Win : Pal.Gold, 0, Face.Bold);
         }
 
         private void Labels(Ui ui)
@@ -489,7 +512,7 @@ namespace Lbc.Games
                 var s = _table.Seats[i]; var p = Screen_(_seats[i].localPosition + new Vector3(0, 1.62f, 0));
                 const float w = 190, h = 92; bool near = i == 1 || i == 5;
                 if (near) p = Screen_(_seats[i].localPosition + new Vector3(0, 1.36f, 0));
-                float x = Mathf.Clamp(p.x - w / 2, 14, ui.W - w - 14), y = Mathf.Clamp(p.y - h, 136, ui.H - 306); // stays clear of the raise panel
+                float x = Mathf.Clamp(p.x - w / 2, 14, ui.W - w - 14), y = Mathf.Clamp(p.y - h, PlateTop(x), ui.H - 306); // stays clear of the raise panel
                 bool won = _over && Won(i) > 0, turn = !_over && _acting == i, folded = !_over && s.Folded;
                 float a = folded ? .55f : 1;
                 ui.Panel(x, y, w, h, a);
@@ -501,15 +524,8 @@ namespace Lbc.Games
                 if (turn && string.IsNullOrEmpty(say)) say = "thinking";
                 if (!string.IsNullOrEmpty(say)) ui.Center(say, x + w / 2, y + 72, 21, Pal.A(won ? Pal.Win : say == "folds" ? Pal.Dim : say == "all-in" || say.StartsWith("raises") || say.StartsWith("bets") ? Pal.Lose : Pal.Gold, a), Face.Bold, w - 14);
             }
-            // the player's own plate, bottom left
-            {
-                float x = 30, y = ui.H - 140; bool won = _over && Won(0) > 0;
-                ui.Panel(x, y, 300, 112); if (won || MyTurn) ui.Outline(x - 2, y - 2, 304, 116, 18, won ? Pal.Win : Pal.Gold);
-                ui.Text(_table.Seats[0].Name, x + 20, y + 12, 26, Pal.Cream, 0, Face.Bold);
-                ui.Text("Stack " + Session.Money(_over ? Session.ToBet : Me.Stack), x + 20, y + 46, 24, Pal.Cream, 0, Face.Digits);
-                string say = _said[0]; if (_over && _result != null && _result.WentToShowdown && Me.InHand && !won) say = HandOf(0); if (!_over && !Me.Folded && _table.ButtonIndex == 0 && string.IsNullOrEmpty(say)) say = "you deal";
-                if (!string.IsNullOrEmpty(say)) ui.Text(say, x + 20, y + 78, 22, won ? Pal.Win : Pal.Gold, 0, Face.Bold);
-            }
+            string own = _said[0]; if (_over && _result != null && _result.WentToShowdown && Me.InHand && Won(0) == 0) own = HandOf(0); if (!_over && !Me.Folded && _table.ButtonIndex == 0 && string.IsNullOrEmpty(own)) own = "you deal";
+            MyPlate(ui, _table.Seats[0].Name, _over ? Session.ToBet : Me.Stack, own, _over && Won(0) > 0, _over && Won(0) > 0 || MyTurn);
             if (!_over || _pushed.Count > 0)
             {
                 decimal pot = 0; for (int i = 0; i < 6; i++) pot += _collected[i];
@@ -566,7 +582,7 @@ namespace Lbc.Games
 
         public override void AutoPlay()
         {
-            if (_table == null) return;
+            if (Net != null) { NetAuto(); return; } if (_table == null) return;
             if (_over) { StartHand(); return; }
             if (!MyTurn) return;
             var o = _table.Options(); int roll = Rng.Next(0, 100);

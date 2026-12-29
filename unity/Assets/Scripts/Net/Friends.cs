@@ -16,7 +16,7 @@ namespace Lbc
     /// </summary>
     public static partial class Friends
     {
-        public static string Version = "3D-7";
+        public static string Version = "3D-8";
         public static NetHost Host { get; private set; } public static NetClient Me { get; private set; }
         public static bool On => Me != null; public static bool Hosting => Host != null; /// <summary>The crowd comes from another computer.</summary>
         public static bool Remote => Me != null && Host == null;
@@ -96,7 +96,7 @@ namespace Lbc
             if (g.At != _at)
             {
                 if (_at != null) { if (_seat >= 0) Me.GetUp(_at.Plot.id); if (_place != null) Me.Claim(_place, false); } _at = g.At; _seat = -1; _place = null; _asked = 0;
-                if (_at != null) { if (_at.Net != null) { _seat = FreeSeat(_at); if (_seat >= 0 && _seat < _at.Chairs.Count) _at.PlayerSeat = _seat; Me.Watch(_at.Plot.id); Me.Sit(_at.Plot.id, Math.Max(0, _seat)); } else { _place = _at.Plot.id; Me.Claim(_place); } }
+                if (_at != null) { if (_at.Net != null) { _seat = FreeSeat(_at); if (_seat >= 0 && _seat < _at.Places.Count) _at.PlayerSeat = _seat; Me.Watch(_at.Plot.id); Me.Sit(_at.Plot.id, Math.Max(0, _seat)); } else { _place = _at.Plot.id; Me.Claim(_place); } }
             }
             if (_seat >= 0 && Me.State == ClientState.In) { if (_at.Net.MySeat != null) _asked = 0; else if ((_asked += dt) > 4) { Hud.Toast("Somebody was quicker", Pal.Lose); g.StandUp(); return; } }
             var s = new Stance { Pose = (byte)Pose.Stand, State = Actors.Mine() }; if (_at != null) { var (p, yaw, h) = Chair(_at, _seat); s.X = p.x; s.Z = p.z; s.Yaw = yaw; if (h > .1f) s.Pose = (byte)Pose.Sit; s.State = Actors.Height(s.State, h); } else { s.X = g.Feet.x; s.Y = g.Feet.y; s.Z = g.Feet.z; s.Yaw = g.Body; s.Pose |= (byte)(Moving << 4); } s.Looks = g.Looks; s.Head = g.Head.x; s.Nod = g.Head.y; s.State = Signs.Into(s.State);
@@ -105,17 +105,17 @@ namespace Lbc
         /// <summary>Place of a seat in the room. More players than chairs stand beside the first one.</summary>
         public static (Vector3 at, float yaw, float height) Chair(Station s, int seat)
         {
-            if (seat < 0) seat = s.PlayerSeat; if (seat < s.Chairs.Count && s.Chairs[seat] != null) return (s.Chairs[seat].position, s.Chairs[seat].eulerAngles.y, s.SeatHeight);
-            int k = s.Chairs.Count == 0 ? seat : seat - s.Chairs.Count + 1; var at = s.Root.TransformPoint(s.StandAt + new Vector3((k % 2 == 0 ? -1 : 1) * ((k + 1) / 2) * .75f, 0, 0)); return (at, s.Root.eulerAngles.y, 0);
+            if (seat < 0) seat = s.PlayerSeat; if (seat < s.Places.Count && s.Places[seat] != null) return (s.Places[seat].position, s.Places[seat].eulerAngles.y, s.SeatHeight);
+            int k = s.Places.Count == 0 ? seat : seat - s.Places.Count + 1; var at = s.Root.TransformPoint(s.StandAt + new Vector3((k % 2 == 0 ? -1 : 1) * ((k + 1) / 2) * .75f, 0, 0)); return (at, s.Root.eulerAngles.y, 0);
         }
         /// <summary>My eyes sit where my chair is, not always in the middle.</summary>
         public static Vector3 SeatShift(Station s)
         {
-            if (Me == null || s != _at || _seat < 0 || _seat == s.PlayerSeat || _seat >= s.Chairs.Count || s.Chairs[_seat] == null || s.PlayerSeat >= s.Chairs.Count) return Vector3.zero;
-            var d = s.Root.InverseTransformPoint(s.Chairs[_seat].position) - s.Root.InverseTransformPoint(s.Chairs[s.PlayerSeat].position); return new Vector3(Mathf.Clamp(d.x, -1.1f, 1.1f) * .7f, 0, Mathf.Clamp(d.z, -.1f, .35f) * .7f);
+            if (Me == null || s != _at || _seat < 0 || _seat == s.PlayerSeat || _seat >= s.Places.Count || s.Places[_seat] == null || s.PlayerSeat >= s.Places.Count) return Vector3.zero;
+            var d = s.Root.InverseTransformPoint(s.Places[_seat].position) - s.Root.InverseTransformPoint(s.Places[s.PlayerSeat].position); return new Vector3(Mathf.Clamp(d.x, -1.1f, 1.1f) * .7f, 0, Mathf.Clamp(d.z, -.1f, .35f) * .7f);
         }
         /// <summary>The game has one chair and I see through it although a friend sits there: that friend is not drawn.</summary>
-        public static bool Blocks(Vector3 p) { if (_at == null || _seat < _at.Chairs.Count || _at.PlayerSeat >= _at.Chairs.Count || _at.Chairs[_at.PlayerSeat] == null) return false; var d = _at.Chairs[_at.PlayerSeat].position - p; d.y = 0; return d.sqrMagnitude < .5f; }
+        public static bool Blocks(Vector3 p) { if (_at == null || _seat < _at.Places.Count || _at.PlayerSeat >= _at.Places.Count || _at.Places[_at.PlayerSeat] == null) return false; var d = _at.Places[_at.PlayerSeat].position - p; d.y = 0; return d.sqrMagnitude < .5f; }
         private static int FreeSeat(Station s) { var t = Me.Table(s.Plot.id); if (t == null) return 0; if (s.PlayerSeat < t.Seats.Count && t.Seats[s.PlayerSeat] == 0) return s.PlayerSeat; int best = -1; for (int i = 0; i < t.Seats.Count; i++) if (t.Seats[i] == 0 && (best < 0 || Mathf.Abs(i - s.PlayerSeat) < Mathf.Abs(best - s.PlayerSeat))) best = i; return best; }
         public static int MySeat => _seat; /// <summary>A friend sits on this chair.</summary>
         public static bool Has(Station s, int seat) { var t = Me != null && s.Net != null ? Me.Table(s.Plot.id) : null; return t != null && seat < t.Seats.Count && t.Seats[seat] != 0 && t.Seats[seat] != Me.Id; }
@@ -141,7 +141,7 @@ namespace Lbc
         /// <summary>Which chair somebody took at a table for one: my own is known, a friend is seen sitting on it.</summary>
         private static int SeatOf(Station s, int player)
         {
-            var f = player == Me.Id ? null : Me.FigureOf(player); if (f == null) return s.PlayerSeat; int best = s.PlayerSeat; float near = .5f; for (int i = 0; i < s.Chairs.Count; i++) if (s.Chairs[i] != null) { var c = s.Chairs[i].position; float d = (c.x - f.At.X) * (c.x - f.At.X) + (c.z - f.At.Z) * (c.z - f.At.Z); if (d < near) { near = d; best = i; } } return best;
+            var f = player == Me.Id ? null : Me.FigureOf(player); if (f == null) return s.PlayerSeat; int best = s.PlayerSeat; float near = .5f; for (int i = 0; i < s.Places.Count; i++) if (s.Places[i] != null) { var c = s.Places[i].position; float d = (c.x - f.At.X) * (c.x - f.At.X) + (c.z - f.At.Z) * (c.z - f.At.Z); if (d < near) { near = d; best = i; } } return best;
         }
         private static void Seats()
         {

@@ -10,6 +10,8 @@ namespace Casino.Net
     /// <summary>One bet on the felt. A and B say where (see each game), Extra is the odds behind it at craps.</summary>
     public struct BetState { public int A, B; public decimal Amount, Extra; }
     public struct RowCard { public int Card, Value; }
+    /// <summary>One step of a hand of Hold'em: who, what (codes of SharedHoldem), how many cards lay on the board, the chips put in, and the bet of this street after it.</summary>
+    public struct ActState { public int Seat, Did, Board; public decimal Put, To; public bool AllIn; }
 
     /// <summary>Cards as numbers: suit * 13 + rank - 2. <see cref="Back"/> is a card this player may not see.</summary>
     public static class Cards
@@ -78,12 +80,15 @@ namespace Casino.Net
         /// <summary>What the player who receives this may do now (codes of the game), and the limits of a raise.</summary>
         public List<int> Choices = new List<int>(); public decimal Call, MinRaise, MaxRaise;
         public string Rules = "";
+        /// <summary>Hold'em: the last steps of this hand, blinds first; ActsFrom = how many came before them.</summary>
+        public List<ActState> Acts = new List<ActState>(); public int ActsFrom; internal const int MostActs = 40;
+        private static void Act(Pack p, ref ActState a) { p.Int(ref a.Seat, 0, 20); p.Int(ref a.Did, 0, 20); p.Int(ref a.Board, 0, 5); p.Money(ref a.Put); p.Money(ref a.To); p.Bool(ref a.AllIn); }
 
         internal void Io(Pack p)
         {
             p.Int(ref Index, 0, 255); p.Enum(ref Kind, (int)TableKind.Race); p.Enum(ref Phase, (int)TablePhase.Result); p.Int(ref Step, 0, int.MaxValue); p.Int(ref Round, 0, int.MaxValue); p.UInt(ref Until);
             p.Int(ref Turn, -1, 20); p.Int(ref TurnHand, -1, 20); p.Int(ref Point, 0, 12); p.Int(ref Button, -1, 20); p.Money(ref Pot); p.List(ref Seats, 12, SeatState.Io); p.Ints(ref Dealer, 24, 0, 52); p.Ints(ref Board, 5, 0, 52);
-            p.Ints(ref Numbers, 75, 0, 255); p.Ints(ref History, 24, 0, 255); p.Ints(ref Choices, 12, 0, 20); p.Money(ref Call); p.Money(ref MinRaise); p.Money(ref MaxRaise); p.Str(ref Rules, NetRules.PlaceLength);
+            p.Ints(ref Numbers, 75, 0, 255); p.Ints(ref History, 24, 0, 255); p.Ints(ref Choices, 12, 0, 20); p.Money(ref Call); p.Money(ref MinRaise); p.Money(ref MaxRaise); p.Str(ref Rules, NetRules.PlaceLength); p.List(ref Acts, MostActs, Act); p.Int(ref ActsFrom, 0, int.MaxValue);
         }
     }
 

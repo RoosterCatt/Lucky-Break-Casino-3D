@@ -30,7 +30,7 @@ namespace Lbc
         {
             if (floor == Floors.Now) return "";
             if (Guards.Busy) return "A guard wants a word first"; if (Encounters.Holds) return "Somebody is talking to you"; if (!Open(floor)) return "Opens at " + Session.Money(FloorBook.All[floor - 1].Price);
-            if (Friends.Remote && !GuestMob.On) return ""; var r = GuestMob.On ? GuestMob.CanRide(floor) : _book.CanRide(Me, floor); return r.Ok ? "" : floor > Floors.Now && Floors.Watched() ? "Open, but not while your bar says " + GuestMob.StageWord : r.Message.Length > 0 ? r.Message : "Not now";
+            if (Friends.Remote && !GuestMob.On) return ""; var r = GuestMob.On ? GuestMob.CanRide(floor) : _book.CanRide(Me, floor); return r.Ok ? "" : GuestMob.On && GuestMob.My.Talk != null ? "Somebody is talking to you" : floor > Floors.Now && Floors.Watched() ? "Open, but not while your bar says " + GuestMob.StageWord : r.Message.Length > 0 ? r.Message : "Not now";
         }
         /// <summary>A loaded game may begin upstairs: the floor is earned, and nobody waits outside or has shut the door.</summary>
         internal static bool MayStand => !Guards.Barred && !Friends.On && (!GuestMob.On || GuestMob.Where == MobPlace.Floor && !GuestMob.Hunted);

@@ -173,20 +173,31 @@ namespace Casino.Net
     /// No-limit Hold'em against each other. Bots of the house sit on the empty seats. A player's stack is the free money, as in the game for one.
     /// Act: A = <see cref="Fold"/>, <see cref="Check_"/>, <see cref="Call"/>, <see cref="Raise"/> (Amount = raise to; also the first bet).
     /// In the phase Betting the next hand is about to start. Everybody sees only their own cards until the showdown.
+    /// TableState.Acts is the hand so far, blinds included, so that every screen can play it step by step. With <see cref="Patient"/> only who said Ready gets cards;
+    /// the first one starts the clock (PauseTime) for the others, and who plays without friends is not hurried.
     /// </summary>
     public sealed class SharedHoldem : SharedTable
     {
-        public const int Fold = 1, Check_ = 2, Call = 3, Raise = 4;
+        public const int Fold = 1, Check_ = 2, Call = 3, Raise = 4, /* only in Acts */ Blind = 5, Bet = 6, /* the house plays on at once, for somebody who has folded */ Hurry = 8;
         public static readonly string[] BotNames = { "Ruby", "Vance", "Marlene", "Slick", "Bishop", "Coco" };
+        private readonly string[] _names; private readonly bool[] _human; private readonly List<ActState> _acts = new List<ActState>(); private bool _quick; public bool Patient; /// <summary>Time for the cards on the way: a new hand, a new street.</summary>
+        public double DealTime = 0, StreetTime = 0;
         private readonly decimal _small, _big; private readonly bool _bots; private HoldemTable? _table; private HandResult? _result; private readonly bool[] _in; private bool _playing; public double PauseTime = 4, BotTime = 1.4, ShowTime = 3;
         public const decimal BotStack = 100;
-        public SharedHoldem(string id, decimal small = .5m, decimal big = 1, bool bots = true, int seats = 6) : base(id, TableKind.Holdem, Math.Min(seats, 9)) { _small = small; _big = big; _bots = bots; _in = new bool[Seats.Length]; }
+        public SharedHoldem(string id, decimal small = .5m, decimal big = 1, bool bots = true, int seats = 6, string[]? names = null) : base(id, TableKind.Holdem, Math.Min(seats, 9)) { _small = small; _big = big; _bots = bots; _in = new bool[Seats.Length]; _human = new bool[Seats.Length]; _names = (names ?? BotNames).ToArray(); }
 
         private bool CanPlay(Seat s) => s.Taken && !s.Alone && s.Account.Free >= _big;
-        internal override bool TakeOff(Seat s) => !_playing || !_in[s.No];
+        private bool Wants(Seat s) => CanPlay(s) && (!Patient || s.Ready);
+        /// <summary>What is not in the pot goes along at once: who has left only checks or folds.</summary>
+        internal override bool TakeOff(Seat s) { if (!_playing || !_in[s.No]) return true; decimal put = _table!.Seats[s.No].Committed; if (s.Held > put) Release(s, s.Held - put); return false; }
+        internal override void SatDown(Seat s) { _human[s.No] = true; NewTable(); }
+        private void NewTable() { if (_table != null) return; if (_bots && Patient) for (int i = _names.Length - 1; i > 0; i--) { int k = Rng.Next(0, i + 1); (_names[i], _names[k]) = (_names[k], _names[i]); } _table = new HoldemTable(Seats.Select(s => new PokerSeat(_names[s.No % _names.Length], _bots ? BotStack : 0, false)), _small, _big, Rng); }
+        private void Regular(int no) { var p = _table!.Seats[no]; p.Name = _names[no % _names.Length]; p.BuyIn(BotStack); _human[no] = false; Dirty = true; }
+        private bool One() { int n = 0; foreach (var s in Seats) if (s.Taken && !s.Alone) n++; return n == 1; }
         internal override string? Do(Seat s, TableAct a)
         {
-            if (Phase == TablePhase.Waiting || Phase == TablePhase.Betting) { if (a.Op != TableOp.Ready) return "Wait for the next hand"; s.Ready = a.A == 1; return null; }
+            if (Phase == TablePhase.Waiting || Phase == TablePhase.Betting || Patient && Phase == TablePhase.Result) { if (a.Op != TableOp.Ready) return "Wait for the next hand"; if (Patient && a.A == 1 && s.Account.Free < _big) return "Not enough money"; s.Ready = a.A == 1; return null; }
+            if (Patient && Phase == TablePhase.Turns && a.Op == TableOp.Act && a.A == Hurry) { foreach (var x in Seats) if (_in[x.No] && !_table!.Seats[x.No].Folded) return null; _quick = true; if (!_in[_table!.ToActIndex]) Shorten(.05); return null; }
             if (Phase != TablePhase.Turns || a.Op != TableOp.Act) return "Not possible now"; if (_table!.ToActIndex != s.No || !_in[s.No]) return "Not your turn"; var o = _table.Options();
             switch (a.A)
             {
@@ -200,17 +211,20 @@ namespace Casino.Net
         private void Play(PokerAction act)
         {
             int n = _table!.ToActIndex; var s = Seats[n]; var o = _table.Options(); s.Did = act.Type == PokerActionType.Fold ? Fold : act.Type == PokerActionType.Check ? Check_ : act.Type == PokerActionType.Call ? Call : Raise; s.DidAmount = s.Did == Call ? o.CallAmount : s.Did == Raise ? Math.Min(act.ToAmount, o.MaxRaiseTo) : 0;
-            After(_table.Act(act));
+            var p = _table.ToAct!; decimal had = p.Stack; int street = _table.Board.Count; var log = new ActState { Seat = n, Did = s.Did == Raise && o.IsOpeningBet ? Bet : s.Did, Board = street, To = s.Did == Raise ? s.DidAmount : p.StreetBet + (s.Did == Call ? o.CallAmount : 0) }; log.Put = log.To - p.StreetBet; log.AllIn = log.Put > 0 && log.Put == had;
+            var r = _table.Act(act); _acts.Add(log); After(r, _table.Board.Count > street ? StreetTime : 0);
         }
-        private void After(HandResult? r)
+        private void After(HandResult? r, double extra)
         {
             _result = r; if (r != null) { Enter(TablePhase.Running, ShowTime); return; }
-            int n = _table!.ToActIndex; Enter(TablePhase.Turns, _in[n] ? TurnTime : BotTime * (.6 + Rng.NextDouble()));
+            int n = _table!.ToActIndex; Enter(TablePhase.Turns, _in[n] ? TurnTime + extra : _quick ? .05 : BotTime * (.6 + Rng.NextDouble()) + extra);
         }
         internal override void Check()
         {
-            if (Phase == TablePhase.Turns) { int n = _table!.ToActIndex; if (_in[n] && Seats[n].Alone) Shorten(AloneTime); return; }
-            if (Phase != TablePhase.Waiting && Phase != TablePhase.Betting) return; var players = Seats.Where(CanPlay).ToList(); bool enough = players.Count >= (_bots ? 1 : 2);
+            if (Phase == TablePhase.Turns) { int n = _table!.ToActIndex; if (!_in[n]) return; if (Seats[n].Alone) Shorten(AloneTime); else if (Patient && One()) { if (Until > 0) { Until = 0; Dirty = true; } } else if (Until == 0) Shorten(TurnTime); return; }
+            if (Patient && Phase == TablePhase.Result && Seats.Any(Wants) && Seats.All(s => !CanPlay(s) || s.Ready)) { Shorten(0); return; }
+            if (Phase != TablePhase.Waiting && Phase != TablePhase.Betting) return; if (_bots && _table != null) foreach (var s in Seats) if (!s.Taken && _human[s.No]) Regular(s.No);
+            var players = Seats.Where(CanPlay).ToList(); bool enough = Seats.Count(Wants) >= (_bots ? 1 : 2);
             if (!enough) { if (Phase == TablePhase.Betting) Enter(TablePhase.Waiting, 0, false); return; }
             if (Phase == TablePhase.Waiting) Enter(TablePhase.Betting, PauseTime, false); if (players.All(s => s.Ready)) Shorten(.25);
         }
@@ -219,15 +233,16 @@ namespace Casino.Net
             switch (Phase)
             {
                 case TablePhase.Betting:
-                    if (Seats.Count(CanPlay) < (_bots ? 1 : 2)) { Enter(TablePhase.Waiting, 0); return; }
-                    _table ??= new HoldemTable(Seats.Select(s => new PokerSeat(BotNames[s.No % BotNames.Length], _bots ? BotStack : 0, false)), _small, _big, Rng); Round++; _playing = true; _result = null;
+                    if (Seats.Count(Wants) < (_bots ? 1 : 2)) { Enter(TablePhase.Waiting, 0); return; }
+                    NewTable(); Round++; _acts.Clear(); _quick = false; _playing = true; _result = null;
                     foreach (var s in Seats)
                     {
-                        var p = _table.Seats[s.No]; bool was = _in[s.No]; _in[s.No] = CanPlay(s); s.Ready = false; s.Did = 0; s.DidAmount = 0; s.Staked = s.Returned = 0;
-                        if (_in[s.No]) { decimal stack = s.Account.Free; Hold(s, stack); p.Name = s.Name; p.BuyIn(stack); }
-                        else if (s.Taken || !_bots) p.BuyIn(0); else { p.Name = BotNames[s.No % BotNames.Length]; if (was || p.Stack < BotStack / 5) p.BuyIn(BotStack); }
+                        var p = _table!.Seats[s.No]; _in[s.No] = Wants(s); s.Ready = false; s.Did = 0; s.DidAmount = 0; s.Staked = s.Returned = 0;
+                        if (_in[s.No]) { decimal stack = Math.Floor(s.Account.Free * 100) / 100; /* some slots pay parts of a cent; here only whole ones are played */ Hold(s, stack); p.Name = s.Name; p.BuyIn(stack); }
+                        else if (s.Taken || !_bots) p.BuyIn(0); else if (_human[s.No] || p.Stack < BotStack / 5) Regular(s.No);
                     }
-                    After(_table.StartHand()); break;
+                    var first = _table!.StartHand(); for (int k = 1; k <= Seats.Length; k++) { int i = (_table.ButtonIndex + k) % Seats.Length; var p = _table.Seats[i]; if (p.Committed > 0) _acts.Add(new ActState { Seat = i, Did = Blind, Put = p.Committed, To = p.Committed, AllIn = p.AllIn }); }
+                    After(first, DealTime); break;
                 case TablePhase.Turns:
                     {
                         int n = _table!.ToActIndex; var o = _table.Options();
@@ -240,16 +255,16 @@ namespace Casino.Net
                 case TablePhase.Result: _playing = false; FreeSeats(); Enter(TablePhase.Waiting, 0); break;
             }
         }
-        internal override void Clear() { _table = null; _result = null; _playing = false; Array.Clear(_in, 0, _in.Length); }
+        internal override void Clear() { _table = null; _result = null; _playing = false; _acts.Clear(); Array.Clear(_in, 0, _in.Length); }
         internal override void Describe(TableState t, int viewer)
         {
             t.Rules = "Blinds " + _small.ToString(System.Globalization.CultureInfo.InvariantCulture) + " / " + _big.ToString(System.Globalization.CultureInfo.InvariantCulture); if (_table == null) { return; }
-            t.Button = _table.ButtonIndex; if (_playing) { t.Board.AddRange(_table.Board.Select(Cards.Code)); t.Pot = _table.Pot; if (Phase == TablePhase.Turns) t.Turn = _table.ToActIndex; }
-            foreach (var s in Seats)
+            t.Button = _table.ButtonIndex; if (_playing) { t.Board.AddRange(_table.Board.Select(Cards.Code)); t.Pot = _table.Pot; t.ActsFrom = Math.Max(0, _acts.Count - TableState.MostActs); t.Acts.AddRange(_acts.Skip(t.ActsFrom)); if (Phase == TablePhase.Turns) t.Turn = _table.ToActIndex; }
+            bool any = !Patient || _playing || Seats.Any(s => s.Taken); foreach (var s in Seats)
             {
-                var p = _table.Seats[s.No]; var x = t.Seats[s.No]; bool human = _playing && _in[s.No]; x.Bot = !s.Taken && _bots; if (x.Bot) x.Name = p.Name; x.Stake = 0;
+                var p = _table.Seats[s.No]; var x = t.Seats[s.No]; bool human = _playing && _in[s.No]; x.Bot = _bots && (s.Taken ? Patient && _playing && !human && p.HasCards : any); if (x.Bot) x.Name = p.Name; x.Stake = 0; /* Bot with a player on the chair: the hand of the regular who made room is played to its end */
                 if (!_playing || !human && s.Taken && !p.HasCards) { x.Stack = s.Taken ? s.Account.Free : p.Stack; continue; }
-                x.Stack = p.Stack; x.Stake = p.Committed; x.Out = !p.InHand; x.AllIn = p.AllIn; if (!p.HasCards) continue;
+                x.Stack = p.Stack; x.Stake = Phase == TablePhase.Result ? 0 : p.Committed; /* booked already: who goes now loses nothing more */ x.Out = !p.InHand; x.AllIn = p.AllIn; if (_result != null) { x.Staked = p.Committed; _result.Winnings.TryGetValue(s.No, out x.Returned); } if (!p.HasCards) continue;
                 bool show = human && s.Player == viewer && !s.Leaving || _result is { WentToShowdown: true } && p.InHand; x.Hands.Add(new HandState { Cards = p.Hole.Select(c => show ? Cards.Code(c) : Cards.Back).ToList(), Bet = p.StreetBet });
                 if (t.Turn != s.No || !human || s.Player != viewer || s.Leaving) continue;
                 var o = _table.Options(); t.Choices.Add(o.CanCheck ? Check_ : Fold); if (o.CanCall) t.Choices.Add(Call); if (o.CanRaise) t.Choices.Add(Raise); t.Call = o.CallAmount; t.MinRaise = o.MinRaiseTo; t.MaxRaise = o.MaxRaiseTo;

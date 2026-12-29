@@ -77,7 +77,8 @@ namespace Casino.Net
 
         // ---- people
         internal Seat? Of(int player) { foreach (var s in Seats) if (s.Player == player && !s.Leaving) return s; return null; } // asked every frame: a loop makes no garbage
-        internal bool Sees(int player) => Watchers.Contains(player) || Of(player) != null;
+        /// <summary>Also who got up and went away while money of theirs is still in the round: they have to hear when it is settled.</summary>
+        internal bool Sees(int player) { if (Watchers.Contains(player)) return true; foreach (var s in Seats) if (s.Player == player) return true; return false; }
         internal string? Sit(int no, int player, string name, Account account)
         {
             if (no < 0 || no >= Seats.Length) return "No such seat"; var s = Seats[no]; if (s.Taken) return "This seat is taken"; if (Barred(no) is { } why) return why;

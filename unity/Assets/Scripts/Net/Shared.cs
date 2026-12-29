@@ -30,7 +30,7 @@ namespace Lbc
         public readonly Station Station; public readonly string Id; private readonly ISharedGame _g; public bool Anybody; public int Index;
         /// <summary>The table as the host told it last, and as it was when the running round started.</summary>
         public TableState State { get; private set; } public TableState Round { get; private set; }
-        private bool _watch, _result, _showing, _shown; private int _played = -1; private float _look; private Settlement _pending; private bool _over, _special; private TableState _drawn; private readonly Dictionary<(int a, int b), decimal> _sent = new Dictionary<(int a, int b), decimal>(), _mine = new Dictionary<(int a, int b), decimal>(); private readonly List<(int, int)> _off = new List<(int, int)>(); private float _wait;
+        private bool _watch, _result, _showing, _shown; private int _played = -1; private float _look; private Settlement _pending; private bool _over, _special, _quiet; private TableState _drawn; private readonly Dictionary<(int a, int b), decimal> _sent = new Dictionary<(int a, int b), decimal>(), _mine = new Dictionary<(int a, int b), decimal>(); private readonly List<(int, int)> _off = new List<(int, int)>(); private float _wait;
         private sealed class Pile { public ChipStack Chips; public GameObject Mark; public bool Used; } private readonly Dictionary<(int seat, int a, int b), Pile> _piles = new Dictionary<(int, int, int), Pile>(); private static readonly Dictionary<Color, Material> _paint = new Dictionary<Color, Material>();
         public Shared(Station s, ISharedGame g) { Station = s; _g = g; Id = s.Plot.id; _turns = g as ITurnGame; g.NetSpot(0, 0); /* works out its numbers now, not in the first round */ }
 
@@ -47,8 +47,8 @@ namespace Lbc
 
         public void Booked(Settlement s) { Flush(); _pending = s; if (!Station.Busy || _over) Flush(); }
         /// <summary>Called by Station.Finish instead of booking.</summary>
-        public void Finished(bool special) { _over = true; _special = special; if (_pending != null) Flush(); }
-        public void Flush() { if (_pending == null) return; var s = _pending; _pending = null; double from = Friends.Clock(); Session.Round(s.Staked, s.Returned, _special); if (Station.Seated) Hud.Result(s.Staked, s.Returned, _special); _special = false; Friends.Own(from, "booking"); }
+        public void Finished(bool special, bool quiet = false) { _over = true; _special = special; _quiet = quiet; if (_pending != null) Flush(); }
+        public void Flush() { if (_pending == null) return; var s = _pending; _pending = null; double from = Friends.Clock(); Session.Round(s.Staked, s.Returned, _special); if (Station.Seated && !_quiet) Hud.Result(s.Staked, s.Returned, _special); _special = _quiet = false; Friends.Own(from, "booking"); }
 
         // ---- every frame
 

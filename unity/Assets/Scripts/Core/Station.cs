@@ -53,7 +53,9 @@ namespace Lbc
         public int Rounds { get; private set; }
 
         /// <summary>The player's money in the running round. It is lost when the game is closed in the middle of it; 0 when the player may get up.</summary>
-        public decimal Risk { get { if (Far) return 0; if (CanLeave) { _booked = false; return 0; } return _booked && !BetsStay ? 0 : AtRisk; } } private bool _booked;
+        public decimal Risk { get { if (Far) return 0; if (CanLeave && !StillIn) { _booked = false; return 0; } return _booked && !BetsStay ? 0 : AtRisk; } } private bool _booked;
+        /// <summary>The player may get up although money of the round is still out (folded at the shared poker table).</summary>
+        protected virtual bool StillIn => false;
         protected virtual decimal AtRisk => 0; /// <summary>Bets of a finished round stay on the table and go on working (craps).</summary>
         protected virtual bool BetsStay => false; /// <summary>Chips put down before the round starts; they can still be taken back.</summary>
         protected virtual decimal Laid => 0; /// <summary>Everything of the player that lies on this table now. The money box shows it beside what is free.</summary>
@@ -73,8 +75,8 @@ namespace Lbc
         internal int Home = -1; /// <summary>Tables where every chair is free for all: guests take any of them, and so does the player.</summary>
         public bool Open => Chairs.Count > 1 && Tables.Knows(Plot.kind);
         /// <summary>Where the player is on the floor when getting up: behind the own chair, or on the own standing place.</summary>
-        public Vector3 GetUpAt { get { if (!Open || PlayerSeat >= Chairs.Count || Chairs[PlayerSeat] == null) return Root.TransformPoint(StandAt); var c = Chairs[PlayerSeat]; return c.position - c.forward * (SeatHeight > .1f ? .72f : 0); } }
-        public float GetUpYaw => Open && PlayerSeat < Chairs.Count && Chairs[PlayerSeat] != null ? Chairs[PlayerSeat].eulerAngles.y : Root.eulerAngles.y;
+        public Vector3 GetUpAt { get { if (Net != null && Places != Chairs && PlayerSeat > 0 && PlayerSeat < Places.Count) return Places[PlayerSeat].position - Places[PlayerSeat].forward * .72f; if (!Open || PlayerSeat >= Chairs.Count || Chairs[PlayerSeat] == null) return Root.TransformPoint(StandAt); var c = Chairs[PlayerSeat]; return c.position - c.forward * (SeatHeight > .1f ? .72f : 0); } }
+        public float GetUpYaw => Net != null && Places != Chairs && PlayerSeat > 0 && PlayerSeat < Places.Count ? Places[PlayerSeat].eulerAngles.y : Open && PlayerSeat < Chairs.Count && Chairs[PlayerSeat] != null ? Chairs[PlayerSeat].eulerAngles.y : Root.eulerAngles.y;
         public virtual float Fov => 52;
         /// <summary>The lamp above the game while the player sits here: height over the floor and strength.</summary>
         public virtual float LampHeight => 2.7f; public virtual float LampPower => 5.5f;
@@ -155,7 +157,7 @@ namespace Lbc
         /// <summary>Money the player can still bet when "onTable" already lies there.</summary>
         protected static decimal CanBet(decimal onTable) => Math.Max(0, Session.ToBet - onTable);
         /// <summary>Books a finished round, plays the right sound and shows the win. Call exactly once per round.</summary>
-        protected void Finish(decimal staked, decimal returned, bool special = false, bool quiet = false) { if (Far) { Watched.Result(this, returned - staked); return; } Rounds++; _booked = true; if (Net != null) { Net.Finished(special); return; } Session.Round(staked, returned, special); if (!quiet) Hud.Result(staked, returned, special); }
+        protected void Finish(decimal staked, decimal returned, bool special = false, bool quiet = false) { if (Far) { Watched.Result(this, returned - staked); return; } Rounds++; _booked = true; if (Net != null) { Net.Finished(special, quiet); return; } Session.Round(staked, returned, special); if (!quiet) Hud.Result(staked, returned, special); }
 
         // ---- helpers
 
@@ -173,7 +175,8 @@ namespace Lbc
             Chairs = list; return list;
         }
         /// <summary>Seats other guests may take (all seats without the player's own). The crowd fills them.</summary>
-        public List<Transform> Chairs = new List<Transform>(); public int PlayerSeat = 0; public float SeatHeight = .62f;
+        public List<Transform> Chairs = new List<Transform>(); /// <summary>The chairs that friends take. At the poker table these are not chairs for the crowd.</summary>
+        public virtual List<Transform> Places => Chairs; public int PlayerSeat = 0; public float SeatHeight = .62f;
         protected Person AddDealer(Vector3 at, float turn = 180, string model = "person_dealer") { Dealer = Person.Make(model, Root, at, turn, Math.Abs(Plot.id.GetHashCode())); Dealer.Pose = Pose.Deal; return Dealer; }
     }
 
