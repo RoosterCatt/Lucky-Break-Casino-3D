@@ -453,7 +453,8 @@ public sealed class HouseEye
 
     /// <summary>Looks at a person for some minutes: the drawing gets better, silly clothes are enjoyed, old faces are recognised.
     /// Returns the file the person turned out to be in, when somebody recognised the face; otherwise null.</summary>
-    internal Dossier? Watch(Suspect s, IReadOnlyList<Observer> eyes, double minutes, IRng rng)
+    /// <param name="here">Files of other people who are in the house right now: whoever stands over there cannot be this one as well.</param>
+    internal Dossier? Watch(Suspect s, IReadOnlyList<Observer> eyes, double minutes, IRng rng, IReadOnlyCollection<int>? here = null)
     {
         Observer? best = null;
         s.Seen = s.Hidden ? 0 : Sight.Together(eyes, s.X, s.Z, s.Light, s.Crowd, out best);
@@ -475,7 +476,7 @@ public sealed class HouseEye
         double top = 0;
         foreach (var f in Files)
         {
-            if (f == d || !f.InBlackBook) continue;
+            if (f == d || !f.InBlackBook || here is not null && here.Contains(f.Id)) continue;
             double p = RecognisePerMinute(f, s, best);
             if (p > top) { top = p; found = f; }
         }

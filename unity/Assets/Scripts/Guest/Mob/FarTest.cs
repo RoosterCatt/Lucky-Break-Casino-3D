@@ -91,7 +91,7 @@ namespace Lbc
         }
         private static IEnumerator Lift(int to, float z = 1.4f)
         {
-            var g = Guest; if (Floors.Now == to) yield break; g.Set(Floors.LiftAt(z), Floors.LiftYaw); yield return Until(() => Floors.Rules.Why(to) == "", 30, $"floor {to} is open for me"); yield return Rest(1.5f); int asked = 0;
+            var g = Guest; if (Floors.Now == to) yield break; g.Set(Floors.LiftAt(z), Floors.LiftYaw); yield return Until(() => Floors.Rules.Why(to) == "", 30, $"floor {to} is open for me"); if (Floors.Rules.Why(to) != "") Note($"the lift to {to} says: {Floors.Rules.Why(to)}; bar {GuestMob.StageWord}{(Friends.Host != null && GuestMob.On ? $" {GuestMob.Mob.Danger(Mayhem.Local):0}, friend {GuestMob.Mob.Danger(_farWho):0} {GuestMob.Mob.StageOf(_farWho)}" : "")}, own {HouseRules.OwnMoney}, best {HouseRules.Highest}, guard {Guards.Busy}, talk {Encounters.Holds}"); yield return Rest(1.5f); int asked = 0;
             for (double t = Now + 25; Now < t && !Floors.Riding && Floors.Now != to; asked++) { Floors.Go(to); yield return Rest(1); } if (asked > 1) Note($"asked {asked} times for floor {to}"); yield return Until(() => Floors.Now == to && !Floors.Riding, 60, "arrived on floor " + to); Check(Level(g.Feet) == to && Floors.Cabin(g.Feet), $"in the lift of floor {to}, at {g.Feet}");
         }
         private static IEnumerator SitDown(Station s) { Guest.StandBefore(s); yield return Rest(.5f); Guest.SitAt(s, 0); yield return Until(() => Guest.At == s && s.Net?.MySeat != null, 10, "a chair at " + s.Plot.id); }

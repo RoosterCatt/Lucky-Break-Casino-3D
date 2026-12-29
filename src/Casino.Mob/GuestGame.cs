@@ -474,6 +474,7 @@ public sealed partial class GuestGame
         StoryTick(dt);
     }
 
+    private readonly List<int> _here = [];
     private void StepPlayer(MobPlayer p, double dt)
     {
         if (p.Place is Place.CarPark or Place.Car or Place.BackRoom or Place.Road or Place.Home) Ground(p);
@@ -502,7 +503,8 @@ public sealed partial class GuestGame
         if (_s.Temper == HouseTemper.Quiet || p.Place != Place.Floor || p.Gone || p.Talk is not null) return;
 
         p.Person.Talking = p.TalkedRecently < 0.5;
-        var known = _s.Eye.Watch(p.Person, _s.Eyes, dt, _rng);
+        _here.Clear(); foreach (var o in _s.Players) if (o != p && o.Person.DossierId != 0 && o.Person.DossierId != p.Person.DossierId) _here.Add(o.Person.DossierId);
+        var known = _s.Eye.Watch(p.Person, _s.Eyes, dt, _rng, _here);
         if (known is not null) Order(OrderKind.Recognised, p.Number, 0, $"Somebody turns a page, looks at you, and turns no further. \"{known.Alias}.\"");
         Report();
         if (_s.Eye.File(p.Person.DossierId) is { } file) React(p, file, dt);
