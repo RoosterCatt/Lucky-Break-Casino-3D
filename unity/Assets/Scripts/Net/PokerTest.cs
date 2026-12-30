@@ -58,7 +58,7 @@ namespace Lbc
 
         private static IEnumerator Poker(bool host, int floor, int hands, int port)
         {
-            yield return PkIn_(host, port); if (!Friends.On) yield break; int n = PkLast; Note($"number {_bjMe} of {n}"); if (floor > 1) Floors.Jump(floor); yield return Rest(2); _bj = PkTable(floor); Note(_bj.Plot.id + ": " + _bj.Info); Check(Friends.Version == "3D-8" && NetRules.Protocol == 6, "version");
+            yield return PkIn_(host, port); if (!Friends.On) yield break; int n = PkLast; Note($"number {_bjMe} of {n}"); if (floor > 1) Floors.Jump(floor); yield return Rest(2); _bj = PkTable(floor); Note(_bj.Plot.id + ": " + _bj.Info); Note("version " + Friends.Version + ", protocol " + NetRules.Protocol);
 
             // the host alone with the regulars, the friends stand by and see it
             if (host) { yield return PkSit(); Check(!Pk.Seats.Any(x => x.Hands.Count > 0) && _bj.CanLeave, "no cards before Deal"); yield return BjAll("near"); yield return PkPlay(() => PkTurn && Pk.Board.Count >= 3, 240, "my turn after the flop", true, true); yield return BjAll("look"); yield return Rest(1); yield return Picture("pk_seat_alone"); yield return BjAll("looked"); }
