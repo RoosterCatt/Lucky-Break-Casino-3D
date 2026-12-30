@@ -20,7 +20,7 @@ namespace Lbc
     /// </summary>
     public static class Watched
     {
-        private const int WShow = 45, TShow = 45, Most = 1000; private const float Near = 13, Repeat = 3;
+        private const int WShow = 45, TShow = 45, Most = 12000; private const float Near = 13, Repeat = 3; private static Parts _parts = new Parts(); /* a long match does not fit into one message; tests cut it small, so that every round takes this way */ private static int Cut => GameRoot.Testing ? 90 : 1000;
 
         /// <summary>The numbers of a game: written down while the player plays, given out once more while a friend is watched.</summary>
         private sealed class Tap : IRng
@@ -34,7 +34,7 @@ namespace Lbc
         private sealed class One
         {
             public Station S; public IWatched G; public readonly Tap Rng = new Tap(); // mine
-            public readonly List<string> Steps = new List<string>(); public int Round; public bool News; public float SentT;
+            public readonly List<string> Steps = new List<string>(); public int Round; public bool News; public float SentT; public int Long;
             public string Told; public int By, TheirRound, Done; public string[] Theirs = new string[0]; public Action Stop; public decimal? Won; public float WonT; // a friend's
         }
         private static readonly Dictionary<Station, One> _all = new Dictionary<Station, One>(); private static readonly Dictionary<string, string> _host = new Dictionary<string, string>(); private static NetClient _me; private static NetHost _h; private static float _again;
@@ -57,10 +57,10 @@ namespace Lbc
 
         // ---- messages: station | round | steps | numbers, on the way to the others with the number of the player in front
 
-        internal static void Begin(NetClient me, NetHost host) { _me = me; _h = host; _host.Clear(); if (host == null) me.Told += Hear; else host.Wished += Heard; }
+        internal static void Begin(NetClient me, NetHost host) { _me = me; _h = host; _host.Clear(); _parts = new Parts(); if (host == null) me.Told += Hear; else host.Wished += Heard; }
         internal static void End() { if (_me == null) return; if (_h == null) _me.Told -= Hear; else _h.Wished -= Heard; foreach (var o in _all.Values) Clear(o); _all.Clear(); _host.Clear(); _me = null; _h = null; }
         private static void Hear(int code, byte[] d) { if (code == TShow) Take(Encoding.UTF8.GetString(d)); }
-        private static void Heard(int id, int code, byte[] d) { if (code == WShow) Pass(id, Encoding.UTF8.GetString(d)); }
+        private static void Heard(int id, int code, byte[] d) { if (code == WShow && _parts.Take(id, d) is byte[] all) Pass(id, Encoding.UTF8.GetString(all)); }
         private static void Pass(int id, string text)
         {
             int bar = text.IndexOf('|'); if (bar < 1 || text.Length > Most) return; string at = text.Substring(0, bar); if (!_me.Places.TryGetValue(at, out int who) || who != id) return;
@@ -79,9 +79,9 @@ namespace Lbc
         {
             if (_me == null) return; var at = (GameRoot.Mode as GuestMode)?.At; if (at is IWatched)
             {
-                var o = Of(at); if (o.Steps.Count > 0 && (o.News || Time.unscaledTime - o.SentT > Repeat) && _me.State == ClientState.In && _me.Places.TryGetValue(at.Plot.id, out int mine) && mine == _me.Id)
+                var o = Of(at); if (o.Steps.Count > 0 && (o.News && Time.unscaledTime - o.SentT > o.Long / 10000f /* a long one not after every step: the host takes only so much a second */ || Time.unscaledTime - o.SentT > Repeat) && _me.State == ClientState.In && _me.Places.TryGetValue(at.Plot.id, out int mine) && mine == _me.Id)
                 {
-                    o.News = false; o.SentT = Time.unscaledTime; string text = at.Plot.id + "|" + o.Round + "|" + string.Join(" ", o.Steps) + "|" + o.Rng.Text; if (text.Length > Most) { if (GameRoot.Testing) Debug.LogError("FAILED round too long for friends: " + text.Length); } else if (_h != null) Pass(_me.Id, text); else _me.Wish(WShow, Encoding.UTF8.GetBytes(text));
+                    o.News = false; o.SentT = Time.unscaledTime; string text = at.Plot.id + "|" + o.Round + "|" + string.Join(" ", o.Steps) + "|" + o.Rng.Text; o.Long = text.Length; if (text.Length > Most) { if (GameRoot.Testing) Debug.LogError("FAILED round too long for friends: " + text.Length); } else if (_h != null) Pass(_me.Id, text); else { var d = Encoding.UTF8.GetBytes(text); foreach (var part in Parts.Split(d, Mathf.Max(Cut, d.Length / Parts.Many + 1))) _me.Wish(WShow, part); }
                 }
             }
             if (_h != null && (_again -= dt) < 0) { _again = Repeat; foreach (var k in _host.Keys.ToList()) { string t = _host[k]; int id = int.Parse(t.Substring(0, t.IndexOf('|'))); if (!_me.Places.TryGetValue(k, out int who) || who != id) _host.Remove(k); else Tell(t, id); } }
