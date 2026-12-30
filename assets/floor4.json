@@ -120,6 +120,94 @@
 "id": "f4_wall_1",
 "kind": "wall",
 "rect": [
+-19.4,
+-21.0,
+-19.0,
+21.0
+],
+"height": 4.2
+},
+{
+"id": "f4_wall_2",
+"kind": "wall",
+"rect": [
+19.0,
+-21.0,
+19.4,
+21.0
+],
+"height": 4.2
+},
+{
+"id": "f4_wall_3",
+"kind": "wall",
+"rect": [
+-19.0,
+-21.4,
+19.0,
+-21.0
+],
+"height": 4.2
+},
+{
+"id": "f4_wall_4",
+"kind": "wall",
+"rect": [
+-19.0,
+21.0,
+-0.65,
+21.4
+],
+"height": 4.2
+},
+{
+"id": "f4_wall_5",
+"kind": "wall",
+"rect": [
+0.65,
+21.0,
+19.0,
+21.4
+],
+"height": 4.2
+},
+{
+"id": "f4_lift_wall_1",
+"kind": "lift_wall",
+"rect": [
+-1.4,
+21.4,
+-1.0,
+23.6
+],
+"height": 3
+},
+{
+"id": "f4_lift_wall_2",
+"kind": "lift_wall",
+"rect": [
+1.0,
+21.4,
+1.4,
+23.6
+],
+"height": 3
+},
+{
+"id": "f4_lift_wall_3",
+"kind": "lift_wall",
+"rect": [
+-1.4,
+23.4,
+1.4,
+23.8
+],
+"height": 3
+},
+{
+"id": "f4_wall_6",
+"kind": "wall",
+"rect": [
 -8.68,
 5.8,
 -8.32,
@@ -128,7 +216,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_2",
+"id": "f4_wall_7",
 "kind": "wall",
 "rect": [
 -8.68,
@@ -139,7 +227,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_3",
+"id": "f4_wall_8",
 "kind": "wall",
 "rect": [
 -8.68,
@@ -150,7 +238,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_4",
+"id": "f4_wall_9",
 "kind": "wall",
 "rect": [
 -8.68,
@@ -161,7 +249,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_5",
+"id": "f4_wall_10",
 "kind": "wall",
 "rect": [
 -19.2,
@@ -172,7 +260,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_6",
+"id": "f4_wall_11",
 "kind": "wall",
 "rect": [
 -12.3,
@@ -183,7 +271,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_7",
+"id": "f4_wall_12",
 "kind": "wall",
 "rect": [
 -19.2,
@@ -194,7 +282,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_8",
+"id": "f4_wall_13",
 "kind": "wall",
 "rect": [
 -12.1,
@@ -205,7 +293,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_9",
+"id": "f4_wall_14",
 "kind": "wall",
 "rect": [
 8.32,
@@ -216,7 +304,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_10",
+"id": "f4_wall_15",
 "kind": "wall",
 "rect": [
 8.32,
@@ -227,7 +315,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_11",
+"id": "f4_wall_16",
 "kind": "wall",
 "rect": [
 8.32,
@@ -238,7 +326,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_12",
+"id": "f4_wall_17",
 "kind": "wall",
 "rect": [
 8.32,
@@ -249,7 +337,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_13",
+"id": "f4_wall_18",
 "kind": "wall",
 "rect": [
 8.48,
@@ -260,7 +348,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_14",
+"id": "f4_wall_19",
 "kind": "wall",
 "rect": [
 14.9,
@@ -271,7 +359,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_15",
+"id": "f4_wall_20",
 "kind": "wall",
 "rect": [
 8.48,
@@ -282,7 +370,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_16",
+"id": "f4_wall_21",
 "kind": "wall",
 "rect": [
 15.1,
@@ -293,7 +381,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_17",
+"id": "f4_wall_22",
 "kind": "wall",
 "rect": [
 -8.7,
@@ -304,7 +392,7 @@
 "height": 4.6
 },
 {
-"id": "f4_wall_18",
+"id": "f4_wall_23",
 "kind": "wall",
 "rect": [
 2.0,
