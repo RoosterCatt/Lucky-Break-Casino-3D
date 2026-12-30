@@ -136,7 +136,7 @@ namespace Lbc
         }
         private static void Places() { if (_place != null && _at != null && Me.Places.TryGetValue(_place, out int p) && p != Me.Id && GameRoot.Mode is GuestMode g && _at.CanLeave) { Hud.Toast(NameOf(p) + " was quicker", Pal.Lose); g.StandUp(); } }
         /// <summary>Players sit here: guests of the crowd make room and their own show stops.</summary>
-        public static bool InUse(Station s) => Me != null && s.Net != null && s.Net.Anybody;
+        public static bool InUse(Station s) => Me != null && (s.Net != null ? s.Net.Anybody : Owner(s) != 0);
         private static readonly List<(Station s, int seat)> _taken = new List<(Station, int)>();
         /// <summary>Which chair somebody took at a table for one: my own is known, a friend is seen sitting on it.</summary>
         private static int SeatOf(Station s, int player)
