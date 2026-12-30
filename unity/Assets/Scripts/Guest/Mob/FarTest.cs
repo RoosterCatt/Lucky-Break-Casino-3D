@@ -86,7 +86,8 @@ namespace Lbc
         /// <summary>Goes on when both have come to this place.</summary>
         private static IEnumerator Meet(string word)
         {
-            double t = Now + 120, again = 0; bool said = false; while (Now < t && Friends.On && !(said && _farHeard.Contains(word))) { if (Now > again && Friends.Me.State == ClientState.In) { again = Now + 2.5; said = true; Friends.Me.Chat(word); } yield return null; }
+            double t = Now + 120, again = 0; bool said = false; /* the host drops chat that comes too fast: my word counts when it comes back to me */ var me = Friends.Me; void Echo(int who, string w) { if (who == me.Id && w == word) said = true; } void No(string why) { if (!said) Note($"{word}: {why}"); } if (me == null) { Bad("no friends at: " + word); yield break; } me.Chatted += Echo; me.Denied += No;
+            while (Now < t && Friends.On && !(said && _farHeard.Contains(word))) { if (Now > again && Friends.Me.State == ClientState.In) { again = Now + 2.5; Friends.Me.Chat(word); } yield return null; } me.Chatted -= Echo; me.Denied -= No;
             if (!_farHeard.Contains(word)) Bad("the other one never came to: " + word); _farPassed.Add(word);
         }
         private static IEnumerator Lift(int to, float z = 1.4f)
