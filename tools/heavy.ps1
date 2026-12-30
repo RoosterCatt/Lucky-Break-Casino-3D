@@ -19,7 +19,7 @@ function Get-HeavyFirst { # the oldest ticket whose program still lives
 }
 function Get-HeavyUser {
     if (Get-Process LuckyBreakCasino3D -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\Casino3D\play\*' }) { return 'the user is playing' }
-    if (Get-Process 'WizardsDuel 3D test', 'WizardsDuel-*', 'WizardsDuel' -ErrorAction SilentlyContinue) { return 'the user is playing WizardsDuel' } # agreed in the Active Chat, 2026-12-25
+    if (Get-Process 'WizardsDuel * test', 'WizardsDuel-*', 'WizardsDuel' -ErrorAction SilentlyContinue) { return 'the user is playing WizardsDuel' } # agreed in the Active Chat, 2026-12-25
     return ''
 }
 function Get-HeavyStats { # GB free: memory, memory with page file, graphics card; degrees of the graphics card
