@@ -3,6 +3,9 @@
 #   tools\package.ps1 3D-6 -Linux       from artifacts\linux      ->  LuckyBreakCasino3D-3D-6-linux.tar.gz
 param([Parameter(Mandatory)][string]$Version, [switch]$Linux)
 $ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; $from = if ($Linux) { "$root\artifacts\linux" } else { "$root\play" }; $name = "LuckyBreakCasino3D-$Version-$(if ($Linux) { 'linux.tar.gz' } else { 'windows.zip' })"
+# the build must be this version, and its rules the newest ones
+$managed = "$from\LuckyBreakCasino3D_Data\Managed"; if (-not [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes("$managed\Assembly-CSharp.dll")).Contains("$($Version -replace '(.)', "`$1`0")")) { throw "$from is not version $Version" }
+foreach ($d in Get-ChildItem "$root\unity\Assets\Plugins\Rules\*.dll") { if ((Get-FileHash $d).Hash -ne (Get-FileHash "$managed\$($d.Name)").Hash) { throw "$from has other rules: $($d.Name)" } }
 $to = "$root\artifacts\dist"; New-Item -ItemType Directory -Force $to | Out-Null
 # the notes that go into the download: how to start, credits, licences
 $extra = "$to\extra-$(if ($Linux) { 'linux' } else { 'windows' })"; New-Item -ItemType Directory -Force "$extra\licences" | Out-Null; $u = "$root\unity\Assets"
