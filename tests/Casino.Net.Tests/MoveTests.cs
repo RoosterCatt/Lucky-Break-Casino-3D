@@ -35,12 +35,18 @@ public class MoveTests
         a.Move(new Stance { Yaw = 350, Looks = true, Head = -75, Nod = 30 }); bool between = false; h.Until(() => { var at = b.FigureOf(a.Id)!.At; between |= at.Head < -5 && at.Head > -70; return at.Head == -75 && at.Nod == 30; }); Assert.True(between, "the head jumped"); Assert.True(h.Host.Where(a.Id, out var there)); Assert.Equal((-75f, 30f, true), (there.Head, there.Nod, there.Looks));
         a.Move(new Stance { Looks = true, Head = 999, Nod = -999 }); h.Until(() => b.FigureOf(a.Id)!.At is { Head: 90, Nod: -90 }); a.Move(new Stance { Looks = true, Head = float.NaN, Nod = float.PositiveInfinity }); h.Until(() => b.FigureOf(a.Id)!.At is { Head: 0, Nod: 90 }); a.Move(default); h.Until(() => !b.FigureOf(a.Id)!.At.Looks);
     }
+    /// <summary>Every floor of the building stands 150 m further west: players and crowd must arrive there to the centimetre.</summary>
+    [Theory] [InlineData(-300)] [InlineData(-450)] [InlineData(-600)] [InlineData(-750)] [InlineData(600)] public void Far_floors(float x)
+    {
+        using var h = new House(sockets: true); var a = h.Tcp("A"); var b = h.Tcp("B"); h.AllIn(); h.Host.AddFigure(5, 1, "", new Stance { X = x + 1.23f, Z = -22.4f }); a.Move(new Stance { X = x, Z = 12.34f, Yaw = 90 }); h.Until(() => b.FigureOf(a.Id) is { } f && f.At.Yaw > 80 && b.Figures.ContainsKey(5)); h.For(.5);
+        Assert.True(h.Host.Where(a.Id, out var at)); Assert.Equal(x, at.X, .006); Assert.Equal(12.34, at.Z, .006); Assert.Equal(x, b.FigureOf(a.Id)!.At.X, .006); Assert.Equal(x + 1.23, b.Figures[5].At.X, .006); Assert.Equal(-22.4, b.Figures[5].At.Z, .006);
+    }
     /// <summary>Every value of the two bytes of the head, as a stranger may send them: inside the neck or the connection ends.</summary>
     [Fact] public void Head_from_a_stranger()
     {
         for (int k = 0; k < 256; k += 5) foreach (bool nod in new[] { false, true })
         {
-            using var h = new House(sockets: true); var a = h.Tcp("A"); var b = h.Tcp("B"); h.AllIn(); var line = a.Line!; var p = new Pack(); p.Write(); p.Int(0, -32767, 32767); p.Int(0, -32767, 32767); p.Int(0, 0, 255); p.Int(0, 0, 255); p.Int(nod ? 90 : k, 0, 255); p.Int(nod ? k : 91, 0, 255); p.Int(0, 0, 255); p.Int(0, 0, 65535); line.Send((byte)Net.Msg.Move, p); h.For(.4);
+            using var h = new House(sockets: true); var a = h.Tcp("A"); var b = h.Tcp("B"); h.AllIn(); var line = a.Line!; var p = new Pack(); p.Write(); p.Far(0); p.Int(0, -32767, 32767); p.Int(0, 0, 255); p.Int(0, 0, 255); p.Int(nod ? 90 : k, 0, 255); p.Int(nod ? k : 91, 0, 255); p.Int(0, 0, 255); p.Int(0, 0, 65535); line.Send((byte)Net.Msg.Move, p); h.For(.4);
             bool good = nod ? k <= 181 : k <= 180; Assert.True(good != line.Closed, $"{(nod ? "up" : "side")} {k}: closed {line.Closed}"); Assert.Equal(ClientState.In, b.State); if (good && h.Host.Where(a.Id, out var at)) { Assert.InRange(at.Head, -90, 90); Assert.InRange(at.Nod, -90, 90); }
         }
     }

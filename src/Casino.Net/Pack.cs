@@ -52,6 +52,10 @@ namespace Casino.Net
             v = (int)((long)u + min);
         }
         public int Int(int v, int min, int max) { Int(ref v, min, max); return v; }
+        /// <summary>The furthest a figure can stand from the middle of the hall, in centimetres (20 km).</summary>
+        public const int MostFar = 2_000_000;
+        /// <summary>A whole number up to <see cref="MostFar"/> on both sides, in three bytes.</summary>
+        public int Far(int v) { if (Writing && (v < -MostFar || v > MostFar)) Fail(); ulong u = Writing ? (ulong)(v + MostFar) : 0; Raw(ref u, 3); if (Writing) return v; if (u > 2 * MostFar) { Fail(); return 0; } return (int)u - MostFar; }
         public void Bool(ref bool v) { int i = v ? 1 : 0; Int(ref i, 0, 1); v = i == 1; }
         public void UInt(ref uint v) { ulong u = v; Raw(ref u, 4); v = (uint)u; }
         public void Enum<T>(ref T v, int max) where T : struct, Enum

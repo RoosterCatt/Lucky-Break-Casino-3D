@@ -8,17 +8,17 @@ namespace Casino.Net
         public float Y; /// <summary>The head of a player against the shoulders, degrees to the right and up, at most 90. Without Looks nobody turns it: the figure looks about by itself.</summary>
         public float Head, Nod; public bool Looks; }
 
-    /// <summary>The same in 9 bytes: centimetres and 1/256 turns. Players have two more for the head, in degrees.</summary>
+    /// <summary>The same in 10 bytes: centimetres and 1/256 turns. X has three bytes, because every floor stands 150 m further west and two bytes end at 327 m. Players have two more for the head, in degrees.</summary>
     internal struct Small : IEquatable<Small>
     {
-        public short X, Z; public byte Yaw, Pose, Y; public ushort State; public sbyte Head; /* Nod: 0 = nobody turns the head, else 91 more than the angle */ public byte Nod;
-        public static Small Of(in Stance s) { float y = s.Yaw % 360; if (y < 0) y += 360; return new Small { X = Cm(s.X), Z = Cm(s.Z), Yaw = float.IsNaN(y) ? (byte)0 : (byte)((int)Math.Round(y * 256 / 360) & 255), Pose = s.Pose, State = s.State, Y = float.IsNaN(s.Y) ? (byte)0 : (byte)Math.Max(0, Math.Min(255, Math.Round(s.Y * 100))), Head = s.Looks ? Deg(s.Head) : (sbyte)0, Nod = s.Looks ? (byte)(Deg(s.Nod) + 91) : (byte)0 }; }
+        public int X; public short Z; public byte Yaw, Pose, Y; public ushort State; public sbyte Head; /* Nod: 0 = nobody turns the head, else 91 more than the angle */ public byte Nod;
+        public static Small Of(in Stance s) { float y = s.Yaw % 360; if (y < 0) y += 360; return new Small { X = float.IsNaN(s.X) ? 0 : (int)Math.Max(-Pack.MostFar, Math.Min(Pack.MostFar, Math.Round(s.X * 100))), Z = Cm(s.Z), Yaw = float.IsNaN(y) ? (byte)0 : (byte)((int)Math.Round(y * 256 / 360) & 255), Pose = s.Pose, State = s.State, Y = float.IsNaN(s.Y) ? (byte)0 : (byte)Math.Max(0, Math.Min(255, Math.Round(s.Y * 100))), Head = s.Looks ? Deg(s.Head) : (sbyte)0, Nod = s.Looks ? (byte)(Deg(s.Nod) + 91) : (byte)0 }; }
         private static sbyte Deg(float a) => float.IsNaN(a) ? (sbyte)0 : (sbyte)Math.Max(-90, Math.Min(90, Math.Round(a)));
         private static short Cm(float m) => float.IsNaN(m) ? (short)0 : (short)Math.Max(-32767, Math.Min(32767, Math.Round(m * 100)));
         public Stance Full => new Stance { X = X / 100f, Z = Z / 100f, Yaw = Yaw * 360f / 256, Pose = Pose, State = State, Y = Y / 100f, Head = Nod == 0 ? 0 : Head, Nod = Nod == 0 ? 0 : Nod - 91, Looks = Nod != 0 };
         public bool Equals(Small o) => X == o.X && Z == o.Z && Yaw == o.Yaw && Pose == o.Pose && State == o.State && Y == o.Y && Head == o.Head && Nod == o.Nod;
         public void Io(Pack p) { Where(p); Turn(p, true); How(p); }
-        public void Where(Pack p) { X = (short)p.Int(X, -32767, 32767); Z = (short)p.Int(Z, -32767, 32767); Y = (byte)p.Int(Y, 0, 255); }
+        public void Where(Pack p) { X = p.Far(X); Z = (short)p.Int(Z, -32767, 32767); Y = (byte)p.Int(Y, 0, 255); }
         public void Turn(Pack p, bool player) { Yaw = (byte)p.Int(Yaw, 0, 255); if (!player) return; Head = (sbyte)p.Int(Head, -90, 90); Nod = (byte)p.Int(Nod, 0, 181); }
         public void How(Pack p) { Pose = (byte)p.Int(Pose, 0, 255); State = (ushort)p.Int(State, 0, 65535); }
     }
