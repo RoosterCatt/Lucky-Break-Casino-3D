@@ -45,6 +45,10 @@ namespace Lbc
             { "vault", new[] { ("Under the cameras", -4.8f, 16.4f), ("The guards", 4.8f, 16.4f), ("The door", 0f, 16.6f), ("The road", 3f, -25f) } }, { "portrait", new[] { ("The portrait", -4.8f, -26.6f), ("The empty wall", -4.8f, -26.6f) } }, { "fish", new[] { ("The fish tank", 4.8f, -24f), ("Forty people", 1f, -20.6f) } },
         };
 
+        /// <summary>Whoever is in the Club when the job at the fish tank goes on does it there.</summary>
+        private static readonly (string where, float x, float z)[] ClubTank = { ("The fish tank", -3.2f - 3 * World.Apart, -8.6f), ("The other members", 1.5f - 3 * World.Apart, -10.2f) };
+        private static (string where, float x, float z)[] SpotsOf(string job) => job == "fish" && Floors.Now == 4 ? ClubTank : JobSpots[job];
+
         private sealed class Actor { public Role R; public Crowd.Member M; public Vector3 At; public float Again, Said; public string Says; }
         private static readonly List<Actor> _actors = new List<Actor>(); private static List<Role> _want = new List<Role>(); private static string _wantKey = ""; private static float _castT, _goalT, _drawT; private static int _heard; private static Actor _by; private static Vector3 _jobAt; private static string _jobKey = "";
         private static readonly HashSet<int> _chatted = new HashSet<int>(); private static int _chatEvening;
@@ -118,7 +122,7 @@ namespace Lbc
         private static Aim3 Search()
         {
             var host = _mob.Chapter == null ? null : FigureOf(Hosts[_mob.Chapter.Id].Id); var hr = _mob.Chapter == null ? null : Hosts[_mob.Chapter.Id]; Vector3? hostAt = hr == null ? (Vector3?)null : host?.M.P.T.position ?? SpotNear(hr.X, hr.Z); var door = Spots["main_door"]; var bar = World.Points.bar.Pos;
-            if (Tale.Job is JobState j) { if (j.Blown) return new Aim3 { Text = "Somebody has to stay behind. Decide who", Where = "here" }; var sp = JobSpots[j.Id][Mathf.Min(j.Phase, JobSpots[j.Id].Length - 1)]; string k = j.Id + j.Phase; if (_jobKey != k) { _jobKey = k; _jobAt = SpotNear(sp.x, sp.z); } return new Aim3 { Text = "Job: " + j.Def.Title + ". " + sp.where, Where = sp.where, At = _jobAt }; }
+            if (Tale.Job is JobState j) { if (j.Blown) return new Aim3 { Text = "Somebody has to stay behind. Decide who", Where = "here" }; var spots = SpotsOf(j.Id); var sp = spots[Mathf.Min(j.Phase, spots.Length - 1)]; string k = j.Id + j.Phase + (Floors.Now == 4 ? "up" : ""); if (_jobKey != k) { _jobKey = k; _jobAt = SpotNear(sp.x, sp.z); } return new Aim3 { Text = "Job: " + j.Def.Title + ". " + sp.where, Where = sp.where, At = _jobAt }; }
             if (AtEnd) return new Aim3 { Text = "Decide how it ends", Where = "journal" }; if (Pinned() is LogEntry pin && pin.Id != _mob.Chapter?.Id) return GoalOf(pin); if (_mob.Chapter == null) return null; if (Tale.Way < 0) return new Aim3 { Text = "Talk to " + hr.Name, Where = hr.Name, At = hostAt };
             foreach (var s in ChapterSteps())
             {

@@ -45,6 +45,6 @@ internal static class Favours
     public static string GameName(Game g) => g switch
     {
         Game.Blackjack => "blackjack table", Game.Roulette => "roulette", Game.Baccarat => "baccarat table", Game.Craps => "craps table", Game.MoneyWheel => "money wheel", Game.Slot => "slots",
-        Game.Poker => "poker table", Game.Ultimate => "hold'em table", Game.Race => "horse race", Game.ThreeCard => "three card table", _ => g.ToString().ToLowerInvariant() + " table",
+        Game.Poker => "poker table", Game.Ultimate => "hold'em table", Game.Race => "horse race", Game.ThreeCard => "three card table", Game.SicBo => "sic bo table", Game.PaiGow => "pai gow table", _ => g.ToString().ToLowerInvariant() + " table",
     };
 }

@@ -2080,7 +2080,8 @@
 "yaw": -90,
 "variant": 6,
 "extra": true
-}
+},
+    { "id": "f3-sicbo-1", "kind": "sicbo", "x": 0, "z": -1, "yaw": 0, "variant": 0, "extra": true }
 ],
 "lights": [
 {

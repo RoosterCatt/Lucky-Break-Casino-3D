@@ -48,8 +48,8 @@ namespace Lbc
         /// <summary>Barman and pianist of the floor one comes to. Those of the floor before go.</summary>
         private static void House2(UpperFloor up)
         {
-            if (_staffOf == up.floor && _barman != null) return; _staffOf = up.floor; _barman?.Remove(); _pianist?.Remove(); _pianist = null; bool two = up.floor == 2; _barman = Person.Make(two ? "person_bartender" : "person_dealer2", _root, up.bar.Clerk, 90, 20 + up.floor); _barman.Pose = Pose.Serve; if (up.piano == null || up.piano.z == 0) return;
-            _pianist = Person.Make(two ? "person_man5" : "person_woman2", _root, up.piano.Pos, -up.piano.yaw, 77, two ? Pal.Hex("#0F0F12") : Pal.Hex("#5A1420"), Pal.Hex("#0F0F12")); _pianist.SeatHeight = .48f; _pianist.Pose = Pose.Sit;
+            if (_staffOf == up.floor && _barman != null) return; _staffOf = up.floor; _barman?.Remove(); _pianist?.Remove(); _pianist = null; bool two = up.floor == 2; _barman = Person.Make(up.floor != 3 ? "person_bartender" : "person_dealer2", _root, up.bar.Clerk, 90, 20 + up.floor); _barman.Pose = Pose.Serve; if (up.piano == null || up.piano.z == 0) return;
+            _pianist = Person.Make(two ? "person_man5" : up.floor == 4 ? "person_woman4" : "person_woman2", _root, up.piano.Pos, -up.piano.yaw, 77, Pal.Hex(two ? "#0F0F12" : up.floor == 4 ? "#0E3A2C" : "#5A1420"), Pal.Hex("#0F0F12")); _pianist.SeatHeight = .48f; _pianist.Pose = Pose.Sit;
         }
         private static int _staffOf;
         /// <summary>One table a picture, then the walls, then the memory. The loader fetches the house again on the next ride.</summary>
@@ -76,7 +76,7 @@ namespace Lbc
             {
                 var f = World.ReadFloor(Resources.Load<TextAsset>(name).text); Note("plan"); yield return 0; var think = Task.Run(() => World.WorkOut(f));
                 if (!Kit.Loaded(name) && !(_ride == 0 && !only && Kit.Has(name)) /* a saved game upstairs: at once. Waiting for the loader in one go would never end */) { var ask = Resources.LoadAsync<GameObject>("models/" + name); while (!ask.isDone && !_rush) yield return 0; /* in a rush .asset waits for the loader */ Kit.Known(name, ask.asset as GameObject); }
-                w.Restart(); f.Model = Kit.Model(name, null, new Vector3(-(floor - 1) * World.Apart, 0, 0)); Note("house"); yield return 0; w.Restart(); Stage.Dress(f.Model); f.Lamps = new GameObject("Lamps " + name).transform; f.Lamps.SetParent(Stage.LampRoot); Stage.Lamps(f.Lamps, f.lights); Note("lamps"); yield return 0;
+                w.Restart(); f.Model = Kit.Model(name, null, new Vector3(-(floor - 1) * World.Apart, 0, 0)); Note("house"); yield return 0; w.Restart(); Stage.Dress(f.Model); if (floor == 4) FishTank.Fill(f.Model.transform); f.Lamps = new GameObject("Lamps " + name).transform; f.Lamps.SetParent(Stage.LampRoot); Stage.Lamps(f.Lamps, f.lights); Note("lamps"); yield return 0;
                 while (!think.IsCompleted) yield return 0; if (think.IsFaulted) throw think.Exception; w.Restart(); World.Add(f); _plans.Add(f); Make(floor, f.lift.Pos, -f.lift.yaw); Note("walls"); yield return 0;
                 foreach (var p in f.plots) { w.Restart(); Station.InHalves = true; Station s; try { s = GameRoot.BuildStation(p); } finally { Station.InHalves = false; } if (s?.Rest != null) { f.Tables.Add(s); GameRoot.Stations.Remove(s); /* nobody sees half a table */ Note(p.id); yield return 0; w.Restart(); try { s.Rest(); } finally { s.Rest = null; GameRoot.Stations.Add(s); } } if (s != null) { if (!f.Tables.Contains(s)) f.Tables.Add(s); foreach (var c in s.Chairs) if (c != null) Kit.Tint(c.gameObject, "tint_primary", Pal.Hex(f.chairs)); } Note(p.id); yield return 0; }
                 w.Restart(); GameRoot.Regrid(); Friends.FloorTables(); Note("ways"); yield return 0;

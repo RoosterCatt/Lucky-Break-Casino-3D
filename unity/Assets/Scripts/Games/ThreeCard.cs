@@ -100,7 +100,7 @@ namespace Lbc.Games
             var bets = new[] { (spot: _ante, o: new ThreeBet(r.Ante.Staked, r.Ante.Returned + r.Bonus.Returned)), (spot: _play, o: r.Play), (spot: _pair, o: r.PairPlus) };
             var lost = bets.Where(b => b.spot.Amount > 0 && b.o.Returned == 0).Select(b => (b.spot, chips: _bets.ChipsOf(b.spot))).Select(b => (b.spot, b.chips, home: b.chips.Tr.localPosition)).ToList();
             foreach (var l in lost) Move(l.chips.Tr, HalfMoon.Tray, null, .4f, .08f); if (lost.Count > 0) { Say("chip_slide", .7f); yield return Wait(.45f); if (gen != _gen) yield break; }
-            foreach (var l in lost) { _bets.Put(l.spot, 0); l.chips.Tr.localPosition = l.home; } foreach (var (spot, o) in bets) if (o.Returned > o.Staked) _bets.Put(spot, o.Returned);
+            foreach (var l in lost) { l.spot.Amount = 0; l.chips.Set(0); /* not Put: it waits for the hand of the dealer, and the lost chips would jump back for a moment */ l.chips.Tr.localPosition = l.home; } foreach (var (spot, o) in bets) if (o.Returned > o.Staked) _bets.Put(spot, o.Returned);
             Dealer?.Gesture(1); _open = false; _over = true; Finish(r.TotalStaked, r.TotalReturned, r.Player.Rank == ThreeRank.StraightFlush && !r.Folded); yield return Wait(.5f);
         }
 

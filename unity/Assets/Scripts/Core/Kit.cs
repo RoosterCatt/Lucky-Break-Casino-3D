@@ -90,7 +90,7 @@ namespace Lbc
             int key = (int)c.Rank * 4 + (int)c.Suit; if (_cards.TryGetValue(key, out var t)) return t; const int w = 320, h = 448; var ink = c.IsRed ? Red : Black; string s = c.SuitGlyph; int r = (int)c.Rank;
             var pad = new Pad(w, h); pad.Draw(Pal.Hex("#FBF8EF"), g =>
             {
-                g.Outline(3, 3, w - 6, h - 6, 22, new Color(.75f, .72f, .66f));
+                g.Outline(3, 3, w - 6, h - 6, 22, new Color(.75f, .72f, .66f)); if (r == 0) { Joker(g, w, h); return; } /* the joker of Pai Gow Poker is a card without rank */
                 for (int k = 0; k < 2; k++) { float a = k * 180, x = k == 0 ? 38 : w - 38, y = k == 0 ? 46 : h - 46, y2 = k == 0 ? 102 : h - 102; g.Center(c.RankLabel, x, y, c.RankLabel.Length > 1 ? 58 : 66, ink, Face.Bold, 0, a); g.Center(s, x, y2, 52, ink, Face.Bold, 0, a); }
                 if (r == 14) g.Center(s, w / 2f, h / 2f, 230, ink);
                 else if (r <= 10) { var p = Pips[r]; for (int i = 0; i < p.Length; i += 2) g.Center(s, w / 2f + p[i] * 62, 74 + p[i + 1] * (h - 148), r > 8 ? 76 : 88, ink, Face.Bold, 0, p[i + 1] > .5f ? 180 : 0); }
@@ -105,6 +105,12 @@ namespace Lbc
                 }
             });
             return _cards[key] = pad.Texture;
+        }
+        private static void Joker(Ui g, int w, int h)
+        {
+            Color violet = Pal.Hex("#5B2A86"), gold = Pal.Hex("#C99A3C"); for (int k = 0; k < 2; k++) for (int i = 0; i < 5; i++) g.Center("JOKER"[i].ToString(), k == 0 ? 32 : w - 32, k == 0 ? 42 + i * 40 : h - 42 - i * 40, 40, violet, Face.Bold, 0, k * 180);
+            g.Round(72, 40, w - 144, h - 80, 14, Color.Lerp(violet, Color.white, .84f)); g.Outline(72, 40, w - 144, h - 80, 14, violet); for (int i = 0; i < 12; i++) { float a = i * 30 * Mathf.Deg2Rad; g.Circle(w / 2f + Mathf.Sin(a) * 66, h / 2f - Mathf.Cos(a) * 66, i % 3 == 0 ? 11 : 6, i % 3 == 0 ? gold : violet); }
+            g.Center("★", w / 2f, h / 2f, 120, gold); foreach (int s in new[] { -1, 1 }) g.Center("★", w / 2f, h / 2f + s * 138, 40, violet);
         }
         public static Texture CardBack
         {

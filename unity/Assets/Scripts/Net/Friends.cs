@@ -16,7 +16,7 @@ namespace Lbc
     /// </summary>
     public static partial class Friends
     {
-        public static string Version = "3D-8";
+        public static string Version = "3D-9";
         public static NetHost Host { get; private set; } public static NetClient Me { get; private set; }
         public static bool On => Me != null; public static bool Hosting => Host != null; /// <summary>The crowd comes from another computer.</summary>
         public static bool Remote => Me != null && Host == null;
