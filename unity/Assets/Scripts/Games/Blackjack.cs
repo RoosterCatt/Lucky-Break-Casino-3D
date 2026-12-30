@@ -384,7 +384,7 @@ namespace Lbc.Games
 
         public override void Demo(int step)
         {
-            if (Net == null) _demo = true; _own = null; if (_slots) { _slots = false; Arrange(); } Abandon(); _showCount = step == 5;
+            if (Net == null) _demo = true; OwnLeave(); if (_slots) { _slots = false; Arrange(); } Abandon(); _showCount = step == 5;
             void Put(decimal a, decimal b) { _bets.Put("left", a); _bets.Put("right", b); }
             if (step == 0) { Put(25, 10); return; }
             bool Turn(BlackjackGame g) => g.Phase == BlackjackPhase.PlayerActions && g.Hands.All(h => !h.IsBlackjack) && g.Dealer.Cards[0].Rank != Rank.Ace;

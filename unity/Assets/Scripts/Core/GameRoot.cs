@@ -209,7 +209,23 @@ namespace Lbc
         {
             Time.captureDeltaTime = 1 / 30f; foreach (var m in _modes.Keys.ToList()) { Go(m); for (int i = 0; i < 20; i++) yield return null; } Go("GuestMode"); var g = (GuestMode)Mode;
             foreach (var s in Stations) for (int step = 0; step < 3; step++) { try { g.StandUp(); g.SitAt(s, 0); s.Demo(step); } catch (Exception e) { Failed(s, e); Debug.LogException(e); } for (int i = 0; i < 12 || i < 1500 && s.Busy; i++) yield return null; /* a player cannot get up in the middle of a round */ }
-            Done();
+            yield return RoomClosed(); Done();
+        }
+        /// <summary>The room closes in the middle of a round (a friend who is the host goes): nobody sits there any more, no money comes from it, and the same game can be played again.</summary>
+        private IEnumerator RoomClosed()
+        {
+            var seen = new HashSet<string>(); for (int floor = 1; floor <= HouseRules.Built; floor++)
+            {
+                if (!(Mode is GuestMode)) Go("GuestMode"); (Mode as GuestMode).StandUp(); Session.Wallet.ApplyRound(0, 200000); Floors.Jump(floor); yield return null; yield return null;
+                foreach (string id in Stations.Where(x => x.Plot.kind != "slot" && seen.Add(x.Plot.kind)).Select(x => x.Plot.id).ToList())
+                {
+                    if (!(Mode is GuestMode)) Go("GuestMode"); if (Floors.Now != floor) Floors.Jump(floor); yield return null; var s = Stations.First(x => x.Plot.id == id); var g = (GuestMode)Mode; g.StandUp(); g.SitAt(s, 0); decimal had = Session.Balance; for (int i = 0; i < 400 && s.CanLeave; i++) { if (!s.Busy) s.AutoPlay(); yield return null; } bool ran = !s.CanLeave;
+                    Go("MenuMode"); yield return null; string bad = s.Seated ? "somebody still sits there" : PauseMenu.WhyStay != "" ? "the game may not be closed: " + PauseMenu.WhyStay : Session.Balance > had ? $"money came from it: {had} -> {Session.Balance}" : ""; for (int i = 0; i < 60; i++) yield return null;
+                    Go("GuestMode"); if (Floors.Now != floor) Floors.Jump(floor); yield return null; s = Stations.First(x => x.Plot.id == id); g = (GuestMode)Mode; g.StandUp(); g.SitAt(s, 0); int rounds = s.Rounds; for (int i = 0; i < 4000 && (s.Rounds == rounds || !s.CanLeave); i++) { if (!s.Busy) s.AutoPlay(); yield return null; } if (bad == "" && s.Rounds == rounds) bad = "no round any more"; g.StandUp();
+                    if (bad != "") { Debug.LogError($"FAILED room closed at {id}: {bad}"); _failures++; } else Debug.Log($"SOAK CLOSED {id}: {(ran ? "in the middle of a round" : "between rounds")}, played again");
+                }
+            }
+            (Mode as GuestMode)?.StandUp();
         }
         internal static void Done() { Debug.Log($"TESTRUN finished with {_failures} failures"); Application.Quit(_failures == 0 ? 0 : 2); }
     }
