@@ -3,7 +3,7 @@ using Casino.Core;
 namespace Casino.Mob;
 
 /// <summary>The games of the house, as the people upstairs see them.</summary>
-public enum Game { Roulette, Blackjack, Ultimate, Baccarat, Craps, MoneyWheel, Poker, Keno, Bingo, Scoundrel, Pazaak, Slot, Race, ThreeCard, SicBo, PaiGow }
+public enum Game { Roulette, Blackjack, Ultimate, Baccarat, Craps, MoneyWheel, Poker, Keno, Bingo, Scoundrel, Pazaak, Slot, Race, ThreeCard, SicBo, PaiGow, War }
 
 /// <summary>What the house may expect from a round. <paramref name="Edge"/>: its share of the stake; <paramref name="Spread"/>: standard
 /// deviation of the guest's result, per unit staked; <paramref name="Top"/>: the most a guest usually wins, per unit staked.</summary>
@@ -15,7 +15,7 @@ public readonly record struct Odds(double Edge, double Spread, double Top)
         Game.Roulette => new(0.0526, 1.0, 1), Game.Blackjack => new(0.006, 1.13, 1.5), Game.Ultimate => new(0.039, 0.98, 1.5), Game.Baccarat => new(0.012, 0.95, 1),
         Game.Craps => new(0.014, 1.0, 1), Game.MoneyWheel => new(0.17, 2.2, 20), Game.Poker => new(0.03, 1.6, 3), Game.Keno => new(0.33, 9, 200),
         Game.Bingo => new(0.15, 4.3, 40), Game.Scoundrel => new(0.31, 0.6, 3), Game.Pazaak => new(0.04, 0.95, 1),
-        Game.Race => new(0.078, 3.7, 35), Game.ThreeCard => new(0.03, 1.2, 7), Game.SicBo => new(0.145, 5.1, 180), Game.PaiGow => new(0.027, 0.75, 0.95), _ => new(0.06, 5, 200),
+        Game.Race => new(0.078, 3.7, 35), Game.ThreeCard => new(0.03, 1.2, 7), Game.SicBo => new(0.145, 5.1, 180), Game.PaiGow => new(0.027, 0.75, 0.95), Game.War => new(0.04, 1.07, 3.7), _ => new(0.06, 5, 200),
     };
 
     /// <summary>A roulette bet that pays <paramref name="payout"/> to 1 on a wheel with 38 pockets.</summary>

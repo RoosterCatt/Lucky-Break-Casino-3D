@@ -17,15 +17,16 @@ namespace Lbc
             new Role("verity", "Verity Plum", "person_woman3", "#4A1E4F", 2.6f - World.Apart, -16.8f) { Hair = "#2A1512" },
             new Role("finch", "Leopold Finch", "person_man3", "#23262E", -6.3f - 2 * World.Apart, -6.9f) { Hair = "#B8B4AC" },
             new Role("steward", "The Steward", "person_man4", "#14241C", 3.9f - 3 * World.Apart, -9.2f) { Hair = "#B8B4AC" },
+            new Role("wick", "Mr. Wick", "person_man4", "#5A675F", -14.9f - 4 * World.Apart, 17.0f) { Hair = "#D2CEC6" },
         };
         /// <summary>He sits at the piano (Floors makes him) and never gets up.</summary>
         private static readonly Role Pianist = new Role("cosmo", "Cosmo", "person_man5", "#0F0F12", -.68f - World.Apart, 17.5f);
         private static readonly Role[] Placed = Steady.Concat(new[] { Pianist }).ToArray();
         private static readonly Role Doorman = new Role("lift", "Hollis at the lift", "person_guard", "#101014", 23.35f, 11.75f);
-        private static readonly Dictionary<string, string> Lives = new Dictionary<string, string> { { "interest", "name0" }, { "lift", "lift" }, { "rope", "verity" }, { "tune", "cosmo" }, { "paper", "cosmo" }, { "balcony", "verity" }, { "fog", "finch" }, { "ear", "finch" }, { "behind", "finch" }, { "armchair", "finch" }, { "quiet", "steward" }, { "guard", "steward" }, { "fund", "steward" }, { "corridor", "steward" } };
+        private static readonly Dictionary<string, string> Lives = new Dictionary<string, string> { { "interest", "name0" }, { "lift", "lift" }, { "rope", "verity" }, { "tune", "cosmo" }, { "paper", "cosmo" }, { "balcony", "verity" }, { "fog", "finch" }, { "ear", "finch" }, { "behind", "finch" }, { "armchair", "finch" }, { "quiet", "steward" }, { "guard", "steward" }, { "fund", "steward" }, { "corridor", "steward" }, { "sums", "wick" }, { "second", "wick" }, { "carried", "wick" }, { "top", "wick" } };
         private static readonly Dictionary<string, string> Hello = new Dictionary<string, string>
         {
-            { "agnes", "\"Lost property,\" she says. \"Teeth, umbrellas, a tuba. If you have lost your patience, I have three.\"" }, { "verity", "\"Good evening. You are on the list,\" says Verity Plum. She writes you on the list." }, { "cosmo", "He plays on with one hand and gives you the other. \"Requests cost extra,\" says Cosmo. \"Silence, too.\"" }, { "finch", "\"Do not say anything yet,\" says Leopold Finch. \"It is still looking at you.\"" }, { "steward", "\"You sit very quietly,\" says the Steward. You are standing. He seems to know something about your evening." },
+            { "agnes", "\"Lost property,\" she says. \"Teeth, umbrellas, a tuba. If you have lost your patience, I have three.\"" }, { "verity", "\"Good evening. You are on the list,\" says Verity Plum. She writes you on the list." }, { "cosmo", "He plays on with one hand and gives you the other. \"Requests cost extra,\" says Cosmo. \"Silence, too.\"" }, { "finch", "\"Do not say anything yet,\" says Leopold Finch. \"It is still looking at you.\"" }, { "steward", "\"You sit very quietly,\" says the Steward. You are standing. He seems to know something about your evening." }, { "wick", "\"One moment,\" says Mr. Wick, and finishes a column. \"There. You were not in it. Good evening.\"" },
             { "lift", "\"It goes up,\" says Hollis. \"It also goes down. People ask about the first one only.\"" }, { "name0", "Vane smiles with the part of his face that is not needed elsewhere." },
         };
         private static List<LogEntry> _log = new List<LogEntry>(); private static List<StepDef> _open_ = new List<StepDef>(); private static float _openT;

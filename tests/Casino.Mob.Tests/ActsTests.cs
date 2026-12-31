@@ -129,7 +129,7 @@ public class ActsTests(ITestOutputHelper log)
             if (act < 6) { var last = Assert.Single(q, x => x.Last); Assert.Same(last, q[^1]); Assert.All(last.Quest.Ways, w => { Assert.Contains(w.Steps, s => s.Key == "rich:" + (act + 1)); Assert.Contains(w.Steps, s => s.Key == "ride:" + (act + 1)); Assert.True(w.Steps.Length >= 3); }); }
         }
         foreach (var c in StoryBook.Chapters) Assert.Same(c, ActBook.Find(c.Id)!.Quest);
-        Assert.Equal(ActBook.Quests.Count, ActBook.Quests.Select(q => q.Quest.Id).Distinct().Count()); Assert.All(new[] { 1, 2, 4 }, f => Assert.InRange(ActBook.Sides.Count(s => s.Act == f), 6, 10));
+        Assert.Equal(ActBook.Quests.Count, ActBook.Quests.Select(q => q.Quest.Id).Distinct().Count()); Assert.All(new[] { 1, 2, 4, 5 }, f => Assert.InRange(ActBook.Sides.Count(s => s.Act == f), 6, 10));
         string[] known = ["carried", "pay", "backdoor", "clue", "accuse", "kitchen", "favour", "facetrip", "gossipdeed", "boss", "shares", "cleanhome", "home", "wins"];
         foreach (var q in ActBook.Quests)
         {
@@ -307,6 +307,14 @@ public class ActsTests(ITestOutputHelper log)
     {
         var g = GuestGame.New(new SeededRng(6), HouseTemper.Normal); g.AddPlayer(1, "Ann", 500, 0); g.UseFloors(); g.Go(1, Place.Floor); g.OwnMoney(1, 12_000);
         g.StandsOn(1, 2); Assert.Equal(2, g.Floors.FloorOf(1).Number); g.StandsOn(1, 4); Assert.Equal(2, g.Floors.FloorOf(1).Number); g.StandsOn(1, 1); Assert.Equal(1, g.Floors.FloorOf(1).Number); Assert.Equal(0, g.Story.Reached > 1 ? 1 : 0);
+    }
+
+    [Fact]
+    public void The_jobs_of_the_Counting_Floor_wait_until_somebody_has_been_there()
+    {
+        var g = GuestGame.New(new SeededRng(5), HouseTemper.Normal); g.AddPlayer(1, "Ann", 500, 0); g.UseFloors(); g.StartStory(); g.Go(1, Place.Floor);
+        int Up() => g.Log.Count(e => e.Def.Side && e.Def.Act == 5);
+        g.OwnMoney(1, 520_000); g.Ride(1, 3); Assert.Equal(0, Up()); g.Ride(1, 5); Assert.Equal(2, Up()); Assert.All(ActBook.Sides.Where(s => s.Act == 5), s => Assert.InRange(s.Reward, 25_000, 40_000));
     }
 
     [Fact]

@@ -41,15 +41,23 @@ namespace Lbc
         private static void Write(SaveSlot s) { if (s == Session.Slot && _rules != null) s.State["floors"] = _rules.Best.ToString(System.Globalization.CultureInfo.InvariantCulture) + ";" + Now; }
         public static void Exit()
         {
-            if (_g == null) return; FarExit(); Saves.Saving -= Write; Saves.Loaded -= Loaded; _slip = null; if (Session.Slot != null) Write(Session.Slot); _work = null; bool upper = _plans.Count > 0; foreach (var p in _plans.ToList()) Close(p); if (upper) Resources.UnloadUnusedAssets(); /* felts and screens of the tables upstairs */ World.Points.bar = _hallBar; Now = 1; _lifts.Clear(); if (_root != null) UnityEngine.Object.Destroy(_root.gameObject); _doorman = _barman = _pianist = null; _g = null; _rules = null; _ride = 0; LiftSound.Stop(); GameRoot.Regrid();
+            if (_g == null) return; FarExit(); Saves.Saving -= Write; Saves.Loaded -= Loaded; _slip = null; if (Session.Slot != null) Write(Session.Slot); _work = null; bool upper = _plans.Count > 0; foreach (var p in _plans.ToList()) Close(p); if (upper) Resources.UnloadUnusedAssets(); /* felts and screens of the tables upstairs */ World.Points.bar = _hallBar; Now = 1; _lifts.Clear(); if (_root != null) UnityEngine.Object.Destroy(_root.gameObject); _doorman = _barman = _pianist = null; _clerks.Clear(); _g = null; _rules = null; _ride = 0; LiftSound.Stop(); GameRoot.Regrid();
         }
         /// <summary>How many people a floor has.</summary>
         private static int People(int floor) => Mathf.RoundToInt((Plan(floor)?.people ?? (floor > 1 ? 60 : 38)) * Options.People);
         /// <summary>Barman and pianist of the floor one comes to. Those of the floor before go.</summary>
         private static void House2(UpperFloor up)
         {
-            if (_staffOf == up.floor && _barman != null) return; _staffOf = up.floor; _barman?.Remove(); _pianist?.Remove(); _pianist = null; bool two = up.floor == 2; _barman = Person.Make(up.floor != 3 ? "person_bartender" : "person_dealer2", _root, up.bar.Clerk, 90, 20 + up.floor); _barman.Pose = Pose.Serve; if (up.piano == null || up.piano.z == 0) return;
+            if (_staffOf == up.floor && _barman != null) return; _staffOf = up.floor; _barman?.Remove(); _pianist?.Remove(); _pianist = null; Clerks(up.floor); bool two = up.floor == 2; _barman = Person.Make(up.floor != 3 ? "person_bartender" : "person_dealer2", _root, up.bar.Clerk, 90, 20 + up.floor); _barman.Pose = Pose.Serve; if (up.piano == null || up.piano.z == 0) return;
             _pianist = Person.Make(two ? "person_man5" : up.floor == 4 ? "person_woman4" : "person_woman2", _root, up.piano.Pos, -up.piano.yaw, 77, Pal.Hex(two ? "#0F0F12" : up.floor == 4 ? "#0E3A2C" : "#5A1420"), Pal.Hex("#0F0F12")); _pianist.SeatHeight = .48f; _pianist.Pose = Pose.Sit;
+        }
+        /// <summary>Those who count: they sit at their places on floor 5 and look at nobody.</summary>
+        private static readonly (string who, float x, float z, float turn, string coat)[] Desks = { ("person_woman3", -13.5f, 9.68f, 0, "#3C4A44"), ("person_man3", -11.4f, 5.08f, 0, "#4A4F4C"), ("person_woman4", -13.5f, -3.52f, 0, "#59625C"), ("person_man5", 15.42f, -10.2f, 90, "#2A3430"), ("person_man2", 15.42f, -17.2f, 90, "#2A3430"), ("person_woman2", -15.6f, -9.98f, 0, "#46554E"), ("person_man4", -10.8f, -14.18f, 0, "#3A3F3D"), ("person_woman", -10.8f, -18.38f, 0, "#5C6660") };
+        private static readonly List<Person> _clerks = new List<Person>();
+        private static void Clerks(int floor)
+        {
+            foreach (var c in _clerks) c.Remove(); _clerks.Clear(); if (floor != 5) return;
+            foreach (var d in Desks) { var p = Person.Make(d.who, _root, new Vector3(d.x - 4 * World.Apart, 0, d.z), d.turn, 500 + _clerks.Count, Pal.Hex(d.coat), Pal.Hex("#1C211F")); p.SeatHeight = .46f; p.Pose = Pose.Sit; p.Arms = Arms.Front; _clerks.Add(p); }
         }
         private static int _staffOf;
         /// <summary>One table a picture, then the walls, then the memory. The loader fetches the house again on the next ride.</summary>
@@ -116,7 +124,7 @@ namespace Lbc
 
         public static void Tick(Ui ui, float dt)
         {
-            if (_g == null || _lifts.Count == 0) return; FarTick(dt); _doorman?.Tick(dt); if (Now > 1) { _barman?.Tick(dt); _pianist?.Tick(dt); } LiftSound.Motor(_ride > 1 && !_rang); if (_g.At != null) return; var here = _lifts.First(l => l.Floor == Now); var me = here.In(_g.Feet); bool inside = Mathf.Abs(me.x) < 1.05f && me.z > .40f && me.z < 2.5f; // the model's front is local -Z in the engine
+            if (_g == null || _lifts.Count == 0) return; FarTick(dt); _doorman?.Tick(dt); if (Now > 1) { _barman?.Tick(dt); _pianist?.Tick(dt); foreach (var c in _clerks) c.Tick(dt); } LiftSound.Motor(_ride > 1 && !_rang); if (_g.At != null) return; var here = _lifts.First(l => l.Floor == Now); var me = here.In(_g.Feet); bool inside = Mathf.Abs(me.x) < 1.05f && me.z > .40f && me.z < 2.5f; // the model's front is local -Z in the engine
             _leaves = inside || _leaves && Mathf.Abs(me.x) < 1.2f && me.z > -1.45f && me.z < 2.5f; bool free = Now > 1 || _leaves /* who comes out of the cabin always gets out, also when the house watches: doors open, no rope, until the doorway is behind them */ || Best2(); if (here.Rope != null && Now == 1) here.Rope.gameObject.SetActive(!free);
             if (_ride > 0)
             {

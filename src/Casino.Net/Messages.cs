@@ -7,7 +7,7 @@ namespace Casino.Net
 {
     public static class NetRules
     {
-        public const int Protocol = 7, DefaultPort = 27315, MostPlayers = 8;
+        public const int Protocol = 8, DefaultPort = 27315, MostPlayers = 8;
         public const int NameLength = 20, ChatLength = 200, PasswordLength = 64, LookBytes = 32, PlaceLength = 32, FreeBytes = 1024;
         /// <summary>Longest message a client may send.</summary>
         public const int ClientContent = 1400;

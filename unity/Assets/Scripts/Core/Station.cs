@@ -263,10 +263,12 @@ namespace Lbc
     /// <summary>The player's chip rail at the bottom left. The chosen chip is used by all tables.</summary>
     public static class Chips
     {
-        public static decimal Selected = 5;
+        public static decimal Selected = 5; private static readonly decimal[] Dear = { 5, 25, 100, 500, 1000, 5000, 10000, 25000 };
+        /// <summary>The eight chips of this floor. Where fifty thousand can lie on a field the small ones stay downstairs.</summary>
+        public static decimal[] All => GameRoot.Mode is GuestMode g && g.At != null && Floors.HighestBet(g.At.Plot) >= 50000 ? Dear : CasinoRules.ChipDenominations;
         public static void Draw(Ui ui)
         {
-            var all = CasinoRules.ChipDenominations; float r = 38, x = 40 + r, y = ui.H - 82; ui.Panel(26, ui.H - 138, all.Length * 82 + 24, 112);
+            var all = All; if (Array.IndexOf(all, Selected) < 0) { decimal had = Selected; Selected = all[0]; foreach (var v in all) if (v <= had) Selected = v; } float r = 38, x = 40 + r, y = ui.H - 82; ui.Panel(26, ui.H - 138, all.Length * 82 + 24, 112);
             for (int i = 0; i < all.Length; i++, x += 82) { decimal v = all[i]; bool can = v <= Session.ToBet, over = ui.Hover(x - r, y - r, r * 2, r * 2); if ((over && ui.Clicked || ui.Key(Act.Chip1 + i)) && can) { Selected = v; Sound.Play("chip_place", null, .7f); } float yy = y - (v == Selected ? 12 : over && can ? 5 : 0); if (v == Selected) ui.Sprite(Shapes.Soft, x - 62, yy - 62, 124, 124, new Color(1, .8f, .35f, .55f)); ui.Texture(Art.Chip(v), x - r, yy - r, r * 2, r * 2, can ? Color.white : new Color(.35f, .35f, .35f, .6f)); }
         }
     }

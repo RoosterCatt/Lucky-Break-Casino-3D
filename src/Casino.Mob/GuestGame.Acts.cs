@@ -281,7 +281,7 @@ public sealed partial class GuestGame
                 if (d.Side || d.Act > s.Act || d.Act > Built || d.Act < s.FromAct || ActBook.ChapterIndex(d.Quest.Id) >= 0 || Of(d.Quest.Id) is not null || !Array.TrueForAll(d.After, a => QuestDone(ActBook.Find(a)!))) continue;
                 Open(d); again = true;
             }
-            for (int floor = 1; floor <= 2 && floor <= s.Act; floor++) again |= OfferSide(floor); if (s.Reached >= 4) again |= OfferSide(4);
+            for (int floor = 1; floor <= 2 && floor <= s.Act; floor++) again |= OfferSide(floor); if (s.Reached >= 4) again |= OfferSide(4); if (s.Reached >= 5) again |= OfferSide(5);
             foreach (var q in new List<QuestState>(s.Quests))
             {
                 var d = ActBook.Find(q.Id)!;
@@ -306,7 +306,7 @@ public sealed partial class GuestGame
     }
 
     /// <summary>
-    /// Two small quests are open on each of the first two floors and, for who has been there, in the Club; one of them possible without a dollar in the pocket: whoever has lost everything can
+    /// Two small quests are open on each of the first two floors and, for who has been there, in the Club and on the Counting Floor; one of them possible without a dollar in the pocket: whoever has lost everything can
     /// always earn a little. When all of a kind were done, they come again on the next evening.
     /// </summary>
     private bool OfferSide(int floor)

@@ -123,7 +123,7 @@ namespace Lbc
                 }); return _back = pad.Texture;
             }
         }
-        public static (Color body, Color spots) ChipColors(decimal v) => v >= 1000 ? (Pal.Hex("#D9A52B"), Pal.Hex("#221A0C")) : v >= 500 ? (Pal.Hex("#6A2C9C"), Pal.Hex("#F2D98C")) : v >= 100 ? (Pal.Hex("#1B1B20"), Pal.Hex("#EDE6D2")) : v >= 50 ? (Pal.Hex("#D0661B"), Pal.Hex("#FFF2DC")) : v >= 25 ? (Pal.Hex("#137A45"), Pal.Hex("#F4EFE0")) : v >= 10 ? (Pal.Hex("#1D4FA8"), Pal.Hex("#F4EFE0")) : v >= 5 ? (Pal.Hex("#B31B26"), Pal.Hex("#F4EFE0")) : (Pal.Hex("#E9E4D6"), Pal.Hex("#2B4C8C"));
+        public static (Color body, Color spots) ChipColors(decimal v) => v >= 25000 ? (Pal.Hex("#E9E2CE"), Pal.Hex("#8A1F2B")) : v >= 10000 ? (Pal.Hex("#0F5A52"), Pal.Hex("#F2D98C")) : v >= 5000 ? (Pal.Hex("#96305F"), Pal.Hex("#F6E8D8")) : v >= 1000 ? (Pal.Hex("#D9A52B"), Pal.Hex("#221A0C")) : v >= 500 ? (Pal.Hex("#6A2C9C"), Pal.Hex("#F2D98C")) : v >= 100 ? (Pal.Hex("#1B1B20"), Pal.Hex("#EDE6D2")) : v >= 50 ? (Pal.Hex("#D0661B"), Pal.Hex("#FFF2DC")) : v >= 25 ? (Pal.Hex("#137A45"), Pal.Hex("#F4EFE0")) : v >= 10 ? (Pal.Hex("#1D4FA8"), Pal.Hex("#F4EFE0")) : v >= 5 ? (Pal.Hex("#B31B26"), Pal.Hex("#F4EFE0")) : (Pal.Hex("#E9E4D6"), Pal.Hex("#2B4C8C"));
         public static string Short(decimal v) => v >= 1000000 ? (v / 1000000).ToString("0.#") + "M" : v >= 10000 ? (v / 1000).ToString("0.#") + "K" : v == Math.Floor(v) ? v.ToString("0") : v.ToString("0.00");
         /// <summary>Top view of a chip, for the screen and for the chip's face.</summary>
         public static Texture Chip(decimal v)
@@ -133,7 +133,7 @@ namespace Lbc
         public static void ChipFace(Ui g, float cx, float cy, float r, decimal v)
         {
             var (b, s) = ChipColors(v); g.Circle(cx, cy, r, b); for (int i = 0; i < 6; i++) { float a = i * 60 * Mathf.Deg2Rad; g.Rect(cx + Mathf.Sin(a) * r * .88f - r * .13f, cy - Mathf.Cos(a) * r * .88f - r * .1f, r * .26f, r * .2f, s, i * 60); }
-            g.Circle(cx, cy, r * .7f, s); g.Circle(cx, cy, r * .64f, Color.Lerp(b, Color.black, .12f)); string n = Short(v); g.Center(n, cx, cy, r * (n.Length > 3 ? .46f : n.Length > 2 ? .56f : .72f), Color.Lerp(s, Color.white, .4f), Face.Bold);
+            g.Circle(cx, cy, r * .7f, s); g.Circle(cx, cy, r * .64f, Color.Lerp(b, Color.black, .12f)); string n = v == 5000 ? "5K" : Short(v); g.Center(n, cx, cy, r * (n.Length > 3 ? .46f : n.Length > 2 ? .56f : .72f), v >= 25000 ? s : Color.Lerp(s, Color.white, .4f), Face.Bold);
         }
         public static Texture Die
         {
@@ -159,7 +159,7 @@ namespace Lbc
     /// <summary>Columns of real chips for an amount of money.</summary>
     public sealed class ChipStack
     {
-        private static readonly decimal[] Values = { 1000, 500, 100, 50, 25, 10, 5, 1 }; private const float R = .0195f, T = .0034f;
+        private static readonly decimal[] Values = { 25000, 10000, 5000, 1000, 500, 100, 50, 25, 10, 5, 1 }; private const float R = .0195f, T = .0034f;
         private readonly List<(decimal v, GameObject go)> _chips = new List<(decimal, GameObject)>(); public readonly GameObject Go; public Transform Tr => Go.transform; public decimal Amount { get; private set; } = -1; private readonly float _scale; private readonly int _perColumn;
         public ChipStack(Transform parent, Vector3 at, float scale = 1.25f, int perColumn = 12) { Go = new GameObject("chips"); Go.transform.SetParent(parent, false); Go.transform.localPosition = at; _scale = scale; _perColumn = perColumn; Set(0); }
         public float Height => Mathf.Min(_chips.Count, _perColumn) * T * _scale;
