@@ -129,7 +129,7 @@ public class ActsTests(ITestOutputHelper log)
             if (act < 6) { var last = Assert.Single(q, x => x.Last); Assert.Same(last, q[^1]); Assert.All(last.Quest.Ways, w => { Assert.Contains(w.Steps, s => s.Key == "rich:" + (act + 1)); Assert.Contains(w.Steps, s => s.Key == "ride:" + (act + 1)); Assert.True(w.Steps.Length >= 3); }); }
         }
         foreach (var c in StoryBook.Chapters) Assert.Same(c, ActBook.Find(c.Id)!.Quest);
-        Assert.Equal(ActBook.Quests.Count, ActBook.Quests.Select(q => q.Quest.Id).Distinct().Count()); Assert.All(new[] { 1, 2, 4, 5 }, f => Assert.InRange(ActBook.Sides.Count(s => s.Act == f), 6, 10));
+        Assert.Equal(ActBook.Quests.Count, ActBook.Quests.Select(q => q.Quest.Id).Distinct().Count()); Assert.All(new[] { 1, 2, 4, 5, 6 }, f => Assert.InRange(ActBook.Sides.Count(s => s.Act == f), 6, 10));
         string[] known = ["carried", "pay", "backdoor", "clue", "accuse", "kitchen", "favour", "facetrip", "gossipdeed", "boss", "shares", "cleanhome", "home", "wins"];
         foreach (var q in ActBook.Quests)
         {
@@ -173,7 +173,7 @@ public class ActsTests(ITestOutputHelper log)
         while (g.Story.Job is { Blown: false }) g.DoJob(1, 0); if (g.Story.Job is not null) g.LeaveBehind(1, "");
         House.Enter(g, 2, 1000, 20000); g.OwnMoney(2, 20000); Assert.Equal(2, g.Floors.Open); g.RemovePlayer(2); Assert.Equal(2, g.Floors.Open);
         // at the Boss's table
-        g = New(5, 90000); House.Enter(g, 2, 1000, 90000); g = GuestGame.Load(Edit(g, (".Story.Chapter", "6"), (".Story.Act", "6"), (".Story.FromAct", "6"))); g.ChooseWay(2, "table", 0); g.PayStory(2, "table", 5000); Assert.True(g.SitAtBossTable(2).Ok); g.RemovePlayer(2); Assert.Null(g.Story.Table); Assert.True(g.SitAtBossTable(1).Ok);
+        g = New(5, 90000); House.Enter(g, 2, 1000, 90000); g = GuestGame.Load(Edit(g, (".Story.Chapter", "6"), (".Story.Act", "6"), (".Story.FromAct", "7"))); g.ChooseWay(2, "table", 0); g.PayStory(2, "table", 5000); Assert.True(g.SitAtBossTable(2).Ok); g.RemovePlayer(2); Assert.Null(g.Story.Table); Assert.True(g.SitAtBossTable(1).Ok);
         g.RemovePlayer(1); g = GuestGame.Load(g.Save()); g.Tick(1); g.NextEvening(); House.Enter(g, 3); g.Tick(1); Assert.Null(g.Story.Table); Assert.NotEmpty(g.Log);
     }
 
@@ -333,5 +333,7 @@ public class ActsTests(ITestOutputHelper log)
         foreach (var b in bots) b.Until(g => g.Story.Reached == 6, 300);
         Say($"wins {luck:P1} of even-money rounds, {runs} runs of at most 300 evenings: " + string.Join("; ", Enumerable.Range(2, 5).Select(f => { var x = bots.Where(b => b.ReachedOn[f] > 0).ToList(); return $"floor {f} {x.Count}/{runs}" + (x.Count == 0 ? "" : $" on evening {x.Average(b => b.ReachedOn[f]):0} (+{x.Average(b => b.ReachedOn[f] - b.ReachedOn[f - 1]):0})"); })));
         if (luck > 0.7) Assert.All(bots, b => Assert.Equal(6, b.G.Story.Reached));
+        foreach (var b in bots) if (b.G.Story.Reached == 6) b.Until(g => g.EndingsOpen.Count > 0, 340); var ends = bots.Where(b => b.G.EndingsOpen.Count > 0).ToList();
+        Say($"the last act, {ends.Count}/{runs} runs: " + string.Join("; ", ends.Select(b => $"{string.Join("+", b.G.EndingsOpen.Select(x => x.Id))} after {b.Evenings - b.ReachedOn[6]} evenings")));
     }
 }

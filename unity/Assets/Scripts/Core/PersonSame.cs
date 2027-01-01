@@ -57,6 +57,7 @@ namespace Lbc
                 float top = shape[0].y; for (int k = 1; k < shape.Length; k++) { float r0 = shape[k - 1].x / shape[0].x, r1 = shape[k].x / shape[0].x; if (r1 >= r) top = shape[k].y; else if (r0 >= r) top = Mathf.Lerp(shape[k - 1].y, shape[k].y, (r0 - r) / Mathf.Max(1e-4f, r0 - r1)); } q.y = Mathf.Min(q.y, top - .006f); pos[i] = back.MultiplyPoint3x4(new Vector3(q.x, q.y, z + mid)); } mesh.vertices = pos;
         }
         public void FaceHair(Color c) { if (_faceMat != null) _faceMat.SetColor("_TintHair", c); }
+        public void HairTo(Color c) { if (_own != null) _own.SetColor("_TintHair", c); FaceHair(c); }
         private void Face2() { if (_face2 == null) return; if (_blink2 >= 0) _face2.SetBlendShapeWeight(_blink2, _body[0].GetBlendShapeWeight(_blink)); if (_grin2 >= 0) _face2.SetBlendShapeWeight(_grin2, _smile); }
     }
 }

@@ -263,9 +263,9 @@ namespace Lbc
     /// <summary>The player's chip rail at the bottom left. The chosen chip is used by all tables.</summary>
     public static class Chips
     {
-        public static decimal Selected = 5; private static readonly decimal[] Dear = { 5, 25, 100, 500, 1000, 5000, 10000, 25000 };
+        public static decimal Selected = 5; private static readonly decimal[] Dear = { 5, 25, 100, 500, 1000, 5000, 10000, 25000 }, Dearest = { 25, 100, 500, 1000, 5000, 10000, 25000, 100000 };
         /// <summary>The eight chips of this floor. Where fifty thousand can lie on a field the small ones stay downstairs.</summary>
-        public static decimal[] All => GameRoot.Mode is GuestMode g && g.At != null && Floors.HighestBet(g.At.Plot) >= 50000 ? Dear : CasinoRules.ChipDenominations;
+        public static decimal[] All => GameRoot.Mode is GuestMode g && g.At != null && Floors.HighestBet(g.At.Plot) >= 100000 ? Dearest : GameRoot.Mode is GuestMode h && h.At != null && Floors.HighestBet(h.At.Plot) >= 50000 ? Dear : CasinoRules.ChipDenominations;
         public static void Draw(Ui ui)
         {
             var all = All; if (Array.IndexOf(all, Selected) < 0) { decimal had = Selected; Selected = all[0]; foreach (var v in all) if (v <= had) Selected = v; } float r = 38, x = 40 + r, y = ui.H - 82; ui.Panel(26, ui.H - 138, all.Length * 82 + 24, 112);

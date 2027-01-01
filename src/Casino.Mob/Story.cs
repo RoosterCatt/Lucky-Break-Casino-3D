@@ -101,7 +101,9 @@ public sealed partial class GuestGame
 {
     public StoryState Story => _s.Story;
     /// <summary>The chapter that is open now, null in free play or after the end.</summary>
-    public ChapterDef? Chapter => _s.Story is { On: true, Finished: false } s && s.Chapter < StoryBook.Chapters.Count && (!_s.FloorsOn || s.Old || ActBook.Find(StoryBook.Chapters[s.Chapter].Id)!.Act <= s.Act) ? StoryBook.Chapters[s.Chapter] : null;
+    public ChapterDef? Chapter => _s.Story is { On: true, Finished: false } s && s.Chapter < StoryBook.Chapters.Count && (!_s.FloorsOn || s.Old || ActBook.Find(StoryBook.Chapters[s.Chapter].Id)!.Act <= s.Act && Invited(s)) ? StoryBook.Chapters[s.Chapter] : null;
+    /// <summary>In the Penthouse the chapter waits until the quests before it are done.</summary>
+    private bool Invited(StoryState s) => s.Act < 6 || Array.TrueForAll(ActBook.Find(StoryBook.Chapters[s.Chapter].Id)!.After, a => ActBook.ChapterIndex(a) >= 0 || QuestDone(ActBook.Find(a)!));
     public static readonly string[] Hideouts = ["A mattress", "A kitchen table", "A good mirror", "A second door", "A view"];
     public static readonly decimal[] HideoutPrices = [0, 800, 2500, 6000, 15000];
 

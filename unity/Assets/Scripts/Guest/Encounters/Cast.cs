@@ -36,7 +36,7 @@ namespace Lbc
         internal static Member Bring(string model, int seed, string name, Color? top, Color? legs, Color? hair, Vector3 player)
         {
             var at = Floor(Floors.Door); float best = 1e9f; for (int i = 0; i < 30; i++) { var q = Free(player, 13); float d = (q - player).magnitude; if (d < 4.5f || Seen(q, 6)) d += 60; if (d < best) { best = d; at = q; } }
-            var g = New(model, at, Rnd(0, 360), Job.Guest); g.P.Remove(); g.P = Person.Make(model, _root, at, Rnd(0, 360), seed, top, legs); g.P.Guide = Steer; g.P.Name = name; g.Seed = seed; if (hair.HasValue) Kit.Tint(g.P.Go, "tint_hair", hair.Value); g.Extra = true; g.Held = true; return g;
+            var g = New(model, at, Rnd(0, 360), Job.Guest); g.P.Remove(); g.P = Person.Make(model, _root, at, Rnd(0, 360), seed, top, legs); g.P.Guide = Steer; g.P.Name = name; g.Seed = seed; if (hair.HasValue) { Kit.Tint(g.P.Go, "tint_hair", hair.Value); g.P.HairTo(hair.Value); } g.Extra = true; g.Held = true; return g;
         }
         /// <summary>Walks out of the house for good.</summary>
         internal static void Dismiss(Member g) { g.Held = false; if (g.P.Pose != Pose.Sit) Leave(g); g.Wait = 1; if (!Home(g)) g.Wait = 1; }

@@ -36,8 +36,12 @@ namespace Lbc
         private static readonly Dictionary<string, Role> Hosts = new Dictionary<string, Role>
         {
             { "debt", Names[0] }, { "name", new Role("host", "The post room", "person_woman", "#4A5B6E", -5.4f, 15.6f) }, { "friend", new Role("host", "Mr. Pym", "person_pitboss", "#4B4F5C", 9.6f, 13) }, { "page", new Role("host", "Benny Quick", "person_man2", "#9A6B2E", 16.4f, 7.4f) }, { "night", new Role("host", "Benny Quick", "person_man2", "#9A6B2E", 16.4f, 7.4f) },
-            { "three", new Role("host", "Benny Quick", "person_man2", "#9A6B2E", 16.4f, 7.4f) }, { "table", new Role("host", "Mr. Sunday", "person_pitboss", "#101014", 9.6f, 13) }, { "vault", new Role("host", "Benny Quick", "person_man2", "#9A6B2E", 16.4f, 7.4f) },
+            { "three", new Role("host", "Benny Quick", "person_man2", "#9A6B2E", 16.4f, 7.4f) }, { "table", new Role("host", "Mr. Sunday", "person_man", "#141C33", 9.6f, 13) { Hair = "#E8E4DA" } }, { "vault", new Role("host", "Benny Quick", "person_man2", "#9A6B2E", 16.4f, 7.4f) },
         };
+        /// <summary>The last two chapters happen in the Penthouse. Who has an old story and has not earned that floor yet meets the same people in the hall.</summary>
+        private static readonly Role SundayUp = new Role("host", "Mr. Sunday", "person_man", "#141C33", 1.4f - 5 * World.Apart, 18.2f) { Hair = "#E8E4DA" }, BennyUp = new Role("host", "Benny Quick", "person_man2", "#9A6B2E", 11.4f - 5 * World.Apart, -17.6f);
+        private static bool TopOpen => HouseRules.Built > 5 && _mob.Floors.Open > 5;
+        private static Role HostOf(string chapter) => TopOpen && chapter == "table" ? SundayUp : TopOpen && chapter == "vault" ? BennyUp : Hosts.TryGetValue(chapter, out var h) ? h : null;
         /// <summary>Where the steps of a job happen in the hall.</summary>
         private static readonly Dictionary<string, (string where, float x, float z)[]> JobSpots = new Dictionary<string, (string, float, float)[]>
         {
@@ -50,7 +54,9 @@ namespace Lbc
         private static readonly (string where, float x, float z)[] ClubTank = { ("The fish tank", -3.2f - 3 * World.Apart, -8.6f), ("The other members", 1.5f - 3 * World.Apart, -10.2f) };
         /// <summary>The true book stands on the Counting Floor; whoever is up there takes it from its own shelf.</summary>
         private static readonly (string where, float x, float z)[] Accounts = { ("The door to Accounts", -5.6f - 4 * World.Apart, -13.4f), ("The shelf in Accounts", -14.2f - 4 * World.Apart, -19.6f), ("The shelf in Accounts", -14.2f - 4 * World.Apart, -19.6f) };
-        private static (string where, float x, float z)[] SpotsOf(string job) => job == "fish" && Floors.Now == 4 ? ClubTank : job == "ledger" && Floors.Now == 5 ? Accounts : JobSpots[job];
+        /// <summary>The last job, done from above: Mr. Sunday keeps the inner door of the vault in his office.</summary>
+        private static readonly (string where, float x, float z)[] Safe = { ("The landing, under the camera", -4.4f - 5 * World.Apart, -14.4f), ("The guard in the office", -15.6f - 5 * World.Apart, -10.4f), ("The door in the wall", -17.2f - 5 * World.Apart, -13f), ("The lift", 0f - 5 * World.Apart, -18.6f) };
+        private static (string where, float x, float z)[] SpotsOf(string job) => job == "fish" && Floors.Now == 4 ? ClubTank : job == "ledger" && Floors.Now == 5 ? Accounts : job == "vault" && Floors.Now == 6 ? Safe : JobSpots[job];
 
         private sealed class Actor { public Role R; public Crowd.Member M; public Vector3 At; public float Again, Said; public string Says; }
         private static readonly List<Actor> _actors = new List<Actor>(); private static List<Role> _want = new List<Role>(); private static string _wantKey = ""; private static float _castT, _goalT, _drawT; private static int _heard; private static Actor _by; private static Vector3 _jobAt; private static string _jobKey = "";
@@ -73,8 +79,8 @@ namespace Lbc
         private static void StoryEnd() { if (_line != null) _actors.Clear(); foreach (var f in _actors) Crowd.Vanish(f.M); _actors.Clear(); _by = null; }
         private static void StoryCast()
         {
-            string key = Floors.Now + (InLog("interest") ? "i" : "") + "/" + Tale.Chapter + "/" + _mob.Evening + "/" + Tale.Finished + "/" + Tale.Way + "/" + string.Join(",", Tale.Crew.Select(c => c.Id + (c.HeldUntil > 0 ? "-" : ""))); if (key == _wantKey) return; _wantKey = key; var l = new List<Role>(); var c0 = _mob.Chapter;
-            if (c0 != null && Hosts.TryGetValue(c0.Id, out var host)) l.Add(host); if (c0?.Id == "name") l.AddRange(Names); foreach (var h in Hands) if (Tale.Crew.Any(c => c.Id == h.Id && c.HeldUntil == 0) || h.Id != "gwen" && h.Id != "tom" && Tonight(h.Id) && c0?.Id != "name") l.Add(h); l.AddRange(ActCast()); _want = l.Where(SameFloor).Distinct().ToList();
+            string key = Floors.Now + (InLog("interest") ? "i" : "") + (TopOpen ? "t" : "") + "/" + Tale.Chapter + "/" + _mob.Evening + "/" + Tale.Finished + "/" + Tale.Way + "/" + string.Join(",", Tale.Crew.Select(c => c.Id + (c.HeldUntil > 0 ? "-" : ""))); if (key == _wantKey) return; _wantKey = key; var l = new List<Role>(); var c0 = _mob.Chapter;
+            if (c0 != null && HostOf(c0.Id) is Role host) l.Add(host); if (c0?.Id == "name") l.AddRange(Names); foreach (var h in Hands) if (Tale.Crew.Any(c => c.Id == h.Id && c.HeldUntil == 0) || h.Id != "gwen" && h.Id != "tom" && Tonight(h.Id) && c0?.Id != "name") l.Add(h); l.AddRange(ActCast()); _want = l.Where(SameFloor).Distinct().ToList();
             for (int i = _actors.Count - 1; i >= 0; i--) if (!_want.Contains(_actors[i].R)) { var f = _actors[i]; _actors.RemoveAt(i); if (f.M.P.Go == null) continue; if (Where == MobPlace.Floor) Crowd.Dismiss(f.M); else Crowd.Vanish(f.M); }
         }
         private static void Enter(Role r)
@@ -124,7 +130,7 @@ namespace Lbc
         private static Aim3 FindGoal() { var g = Search(); if (g?.At is Vector3 at && World.FloorOf(at.x) != Floors.Now - 1) { g.At = LiftSpot; g.Text += Floors.Now == 1 ? "  (take the lift)" : "  (downstairs)"; } return g; }
         private static Aim3 Search()
         {
-            var host = _mob.Chapter == null ? null : FigureOf(Hosts[_mob.Chapter.Id].Id); var hr = _mob.Chapter == null ? null : Hosts[_mob.Chapter.Id]; Vector3? hostAt = hr == null ? (Vector3?)null : host?.M.P.T.position ?? SpotNear(hr.X, hr.Z); var door = Spots["main_door"]; var bar = World.Points.bar.Pos;
+            var hr = _mob.Chapter == null ? null : HostOf(_mob.Chapter.Id); var host = hr == null ? null : FigureOf(hr.Id); Vector3? hostAt = hr == null ? (Vector3?)null : host?.M.P.T.position ?? SpotNear(hr.X, hr.Z); var door = Spots["main_door"]; var bar = World.Points.bar.Pos;
             if (Tale.Job is JobState j) { if (j.Blown) return new Aim3 { Text = "Somebody has to stay behind. Decide who", Where = "here" }; var spots = SpotsOf(j.Id); var sp = spots[Mathf.Min(j.Phase, spots.Length - 1)]; string k = j.Id + j.Phase + "/" + Floors.Now; if (_jobKey != k) { _jobKey = k; _jobAt = SpotNear(sp.x, sp.z); } return new Aim3 { Text = "Job: " + j.Def.Title + ". " + sp.where, Where = sp.where, At = _jobAt }; }
             if (AtEnd) return new Aim3 { Text = "Decide how it ends", Where = "journal" }; if (Pinned() is LogEntry pin && pin.Id != _mob.Chapter?.Id) return GoalOf(pin); if (_mob.Chapter == null) return null; if (Tale.Way < 0) return new Aim3 { Text = "Talk to " + hr.Name, Where = hr.Name, At = hostAt };
             foreach (var s in ChapterSteps())

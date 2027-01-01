@@ -8,7 +8,7 @@ namespace Lbc
     public sealed partial class HouseRules : IFloorRules
     {
         /// <summary>Floors above this one are not built yet. (Only the story robot changes it.)</summary>
-        public static int Built = 5;
+        public static int Built = 6;
         public const string Closed = "Closed for building";
         private readonly FloorBook _book = FloorBook.New(); private readonly string[] _why = new string[7]; private readonly float[] _asked = new float[7]; private static HouseRules _now;
         private static int Me => Mayhem.Local;

@@ -17,16 +17,18 @@ namespace Lbc
             new Role("verity", "Verity Plum", "person_woman3", "#4A1E4F", 2.6f - World.Apart, -16.8f) { Hair = "#2A1512" },
             new Role("finch", "Leopold Finch", "person_man3", "#23262E", -6.3f - 2 * World.Apart, -6.9f) { Hair = "#B8B4AC" },
             new Role("steward", "The Steward", "person_man4", "#14241C", 3.9f - 3 * World.Apart, -9.2f) { Hair = "#B8B4AC" },
-            new Role("wick", "Mr. Wick", "person_man4", "#5A675F", -14.9f - 4 * World.Apart, 17.0f) { Hair = "#D2CEC6" },
+            new Role("wick", "Mr. Wick", "person_man5", "#5A675F", -14.9f - 4 * World.Apart, 17.0f) { Hair = "#D2CEC6" },
+            new Role("sunday", "Mr. Sunday", "person_man", "#141C33", 1.4f - 5 * World.Apart, 18.2f) { Hair = "#E8E4DA" },
+            new Role("sister", "The lady who comes on Mondays", "person_woman4", "#7A2F3C", -13.0f - 5 * World.Apart, 11.6f) { Hair = "#DAD6CE" },
         };
         /// <summary>He sits at the piano (Floors makes him) and never gets up.</summary>
         private static readonly Role Pianist = new Role("cosmo", "Cosmo", "person_man5", "#0F0F12", -.68f - World.Apart, 17.5f);
         private static readonly Role[] Placed = Steady.Concat(new[] { Pianist }).ToArray();
         private static readonly Role Doorman = new Role("lift", "Hollis at the lift", "person_guard", "#101014", 23.35f, 11.75f);
-        private static readonly Dictionary<string, string> Lives = new Dictionary<string, string> { { "interest", "name0" }, { "lift", "lift" }, { "rope", "verity" }, { "tune", "cosmo" }, { "paper", "cosmo" }, { "balcony", "verity" }, { "fog", "finch" }, { "ear", "finch" }, { "behind", "finch" }, { "armchair", "finch" }, { "quiet", "steward" }, { "guard", "steward" }, { "fund", "steward" }, { "corridor", "steward" }, { "sums", "wick" }, { "second", "wick" }, { "carried", "wick" }, { "top", "wick" } };
+        private static readonly Dictionary<string, string> Lives = new Dictionary<string, string> { { "interest", "name0" }, { "lift", "lift" }, { "rope", "verity" }, { "tune", "cosmo" }, { "paper", "cosmo" }, { "balcony", "verity" }, { "fog", "finch" }, { "ear", "finch" }, { "behind", "finch" }, { "armchair", "finch" }, { "quiet", "steward" }, { "guard", "steward" }, { "fund", "steward" }, { "corridor", "steward" }, { "sums", "wick" }, { "second", "wick" }, { "carried", "wick" }, { "top", "wick" }, { "window", "sunday" }, { "spare", "sunday" }, { "majority", "sister" }, { "topple", "sister" } };
         private static readonly Dictionary<string, string> Hello = new Dictionary<string, string>
         {
-            { "agnes", "\"Lost property,\" she says. \"Teeth, umbrellas, a tuba. If you have lost your patience, I have three.\"" }, { "verity", "\"Good evening. You are on the list,\" says Verity Plum. She writes you on the list." }, { "cosmo", "He plays on with one hand and gives you the other. \"Requests cost extra,\" says Cosmo. \"Silence, too.\"" }, { "finch", "\"Do not say anything yet,\" says Leopold Finch. \"It is still looking at you.\"" }, { "steward", "\"You sit very quietly,\" says the Steward. You are standing. He seems to know something about your evening." }, { "wick", "\"One moment,\" says Mr. Wick, and finishes a column. \"There. You were not in it. Good evening.\"" },
+            { "agnes", "\"Lost property,\" she says. \"Teeth, umbrellas, a tuba. If you have lost your patience, I have three.\"" }, { "verity", "\"Good evening. You are on the list,\" says Verity Plum. She writes you on the list." }, { "cosmo", "He plays on with one hand and gives you the other. \"Requests cost extra,\" says Cosmo. \"Silence, too.\"" }, { "finch", "\"Do not say anything yet,\" says Leopold Finch. \"It is still looking at you.\"" }, { "steward", "\"You sit very quietly,\" says the Steward. You are standing. He seems to know something about your evening." }, { "wick", "\"One moment,\" says Mr. Wick, and finishes a column. \"There. You were not in it. Good evening.\"" }, { "sunday", "\"Lucky,\" says Mr. Sunday to the window. The window does not answer. It never does. \"I like that about it,\" he says." }, { "sister", "\"Roses die in a week,\" she says. \"Percent do not. I water both. Have you seen my lemon?\"" },
             { "lift", "\"It goes up,\" says Hollis. \"It also goes down. People ask about the first one only.\"" }, { "name0", "Vane smiles with the part of his face that is not needed elsewhere." },
         };
         private static List<LogEntry> _log = new List<LogEntry>(); private static List<StepDef> _open_ = new List<StepDef>(); private static float _openT;
@@ -36,8 +38,8 @@ namespace Lbc
         private static bool InLog(string quest) => OpenLog().Any(e => e.Id == quest);
         private static bool IsSeller(string id) => ShareList.Contacts.Any(c => c.Id == id);
         private static bool Gives(string id) => id == "lift" || Placed.Any(r => r.Id == id) || id == "name0" && _mob.Chapter?.Id != "debt" && _mob.Chapter?.Id != "name";
-        private static IEnumerable<Role> ActCast() { foreach (var r in Steady) yield return r; if (InLog("interest") && _mob.Chapter?.Id != "debt" && _mob.Chapter?.Id != "name") yield return Names[0]; }
-        private static Role GiverOf(string quest) => Lives.TryGetValue(quest, out var id) ? id == "lift" ? Doorman : Placed.FirstOrDefault(r => r.Id == id) ?? Names[0] : Hosts.TryGetValue(quest, out var h) ? h : null;
+        private static IEnumerable<Role> ActCast() { foreach (var r in Steady) if (r.Id != "sunday" || _mob.Chapter?.Id != "table") yield return r; /* at his table he is the host of the chapter */ if (InLog("interest") && _mob.Chapter?.Id != "debt" && _mob.Chapter?.Id != "name") yield return Names[0]; }
+        private static Role GiverOf(string quest) => Lives.TryGetValue(quest, out var id) ? id == "lift" ? Doorman : Placed.FirstOrDefault(r => r.Id == id) ?? Names[0] : HostOf(quest);
         private static bool SameFloor(Role r) => World.FloorOf(r.X) == Floors.Now - 1;
 
         // ---- the goal line: one quest, the one the player pinned
@@ -72,7 +74,7 @@ namespace Lbc
         {
             var role = _with == "lift" ? Doorman : _with == "name0" ? Names[0] : Placed.FirstOrDefault(r => r.Id == _with); if (role == null || _with != "lift" && _with != "cosmo" && (_by == null || _by.M.P.Go == null)) { Shut(); return; } if (_deal) { Deal(ui, role); return; }
             var l = OpenLog().Where(e => Lives.TryGetValue(e.Id, out var who) && who == _with).ToList(); bool sells = IsSeller(_with); float x, y, w, by = ui.H - 36 - 66;
-            if (l.Count == 0) { Sheet(ui, 250, role.Name, _line2 != "" ? _line2 : Hello[_with], out x, out y, out w); if (sells && ui.Button(x, by, 330, 50, "What do you sell?", true, Act.Answer1, true)) { _deal = true; _line2 = ""; return; } if (_with == "lift") ui.Text(NextFloor(), x, by - 40, 21, Pal.Dim); if (Bye(ui)) Shut(); return; }
+            if (l.Count == 0) { Sheet(ui, 250, role.Name, _line2 != "" ? _line2 : _with == "sunday" && Tale.Finished ? "\"You are still here,\" says Mr. Sunday. \"So am I. Shall we call it a view?\" He has moved the third chair. It is yours." : Hello[_with], out x, out y, out w); if (sells && ui.Button(x, by, 330, 50, "What do you sell?", true, Act.Answer1, true)) { _deal = true; _line2 = ""; return; } if (_with == "lift") ui.Text(NextFloor(), x, by - 40, 21, Pal.Dim); if (Bye(ui)) Shut(); return; }
             var e = l[Mathf.Min(_which, l.Count - 1)]; var q = e.Def.Quest; bool choose = e.Way < 0 || _pickWay; int rows = choose ? q.Ways.Length : q.Ways[e.Way].Steps.Length; Sheet(ui, 268 + rows * (choose ? 76 : 64), role.Name + ":  " + q.Title, _line2 != "" ? _line2 : q.Text, out x, out y, out w);
             if (choose) { y = Mathf.Max(y, ui.H - 118 - rows * 76); if (Ways(ui, e, x, y, w)) return; if (Bye(ui, e.Way < 0 ? "Let me think" : "Back")) { if (e.Way < 0) Shut(); else _pickWay = false; } return; }
             y = Mathf.Max(y, ui.H - 118 - rows * 64); foreach (var s in q.Ways[e.Way].Steps) { StepRow(ui, e.Id, s, x, y, w, 24); y += 64; }

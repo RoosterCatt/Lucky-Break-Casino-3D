@@ -26,7 +26,7 @@ namespace Lbc
         public static Vector2 Footprint(string kind) => kind switch
         {
             "blackjack" => new Vector2(2.1f, 1.2f), "ultimate" => new Vector2(2.1f, 1.2f), "baccarat" => new Vector2(2.8f, 1.4f), "roulette" => new Vector2(3f, 1.4f), "craps" => new Vector2(3.6f, 1.6f),
-            "poker" => new Vector2(2.7f, 1.5f), "moneywheel" => new Vector2(2.4f, 1.6f), "slot" => new Vector2(.78f, .74f), "keno" => new Vector2(1.4f, .8f), "bingo" => new Vector2(1.6f, .8f), "race" => new Vector2(2.9f, 1.9f), "threecard" => new Vector2(2.1f, 1.2f), "paigow" => new Vector2(2.1f, 1.2f), "war" => new Vector2(2.1f, 1.2f), "sicbo" => new Vector2(2.46f, 1.24f),
+            "poker" => new Vector2(2.7f, 1.5f), "moneywheel" => new Vector2(2.4f, 1.6f), "slot" => new Vector2(.78f, .74f), "keno" => new Vector2(1.4f, .8f), "bingo" => new Vector2(1.6f, .8f), "race" => new Vector2(2.9f, 1.9f), "threecard" => new Vector2(2.1f, 1.2f), "paigow" => new Vector2(2.1f, 1.2f), "war" => new Vector2(2.1f, 1.2f), "faro" => new Vector2(2.4f, 1.25f), "sicbo" => new Vector2(2.46f, 1.24f),
             "scoundrel" => new Vector2(2f, 1.2f), "pazaak" => new Vector2(1.8f, 1.2f), _ => new Vector2(1.5f, 1.2f)
         };
 

@@ -281,12 +281,12 @@ public sealed partial class GuestGame
                 if (d.Side || d.Act > s.Act || d.Act > Built || d.Act < s.FromAct || ActBook.ChapterIndex(d.Quest.Id) >= 0 || Of(d.Quest.Id) is not null || !Array.TrueForAll(d.After, a => QuestDone(ActBook.Find(a)!))) continue;
                 Open(d); again = true;
             }
-            for (int floor = 1; floor <= 2 && floor <= s.Act; floor++) again |= OfferSide(floor); if (s.Reached >= 4) again |= OfferSide(4); if (s.Reached >= 5) again |= OfferSide(5);
+            for (int floor = 1; floor <= 2 && floor <= s.Act; floor++) again |= OfferSide(floor); if (s.Reached >= 4) again |= OfferSide(4); if (s.Reached >= 5) again |= OfferSide(5); if (s.Reached >= 6) again |= OfferSide(6);
             foreach (var q in new List<QuestState>(s.Quests))
             {
                 var d = ActBook.Find(q.Id)!;
                 if (q.Done || q.Way < 0 || s.Finished && !d.Side || !Array.TrueForAll(d.Quest.Ways[q.Way].Steps, x => Value(q, x, d.Side) >= x.Needed)) continue;
-                q.Done = true; q.Evening = _s.Evening; again = true;
+                var before = Chapter; q.Done = true; q.Evening = _s.Evening; again = true;
                 Tell(0, Icon.Star, d.Quest.Done);
                 if (d.Side) { Calm(3); if ((p ?? (_s.Players.Count > 0 ? _s.Players[0] : null)) is { } who) { who.Boot += d.Reward; s.Earned += d.Reward; Tell(who.Number, Icon.Money, $"{Tools.Money(d.Reward)} from {d.From}, into the boot.", d.Reward); } }
                 if (d.Last && d.Act == s.Act && s.Act < ActBook.Acts.Count)
@@ -295,6 +295,7 @@ public sealed partial class GuestGame
                     Tell(0, Icon.Star, $"{ActBook.Acts[s.Act - 1].Title}. {ActBook.Acts[s.Act - 1].Aim}");
                     if (!s.Old && Chapter is { } c && ActBook.Find(c.Id)!.Act == s.Act) OpenChapter(c);
                 }
+                else if (before is null && !d.Side && s.Act == 6 && Chapter is { } invited) OpenChapter(invited);
             }
         }
     }
@@ -306,7 +307,7 @@ public sealed partial class GuestGame
     }
 
     /// <summary>
-    /// Two small quests are open on each of the first two floors and, for who has been there, in the Club and on the Counting Floor; one of them possible without a dollar in the pocket: whoever has lost everything can
+    /// Two small quests are open on each of the first two floors and, for who has been there, in the Club, on the Counting Floor and in the Penthouse; one of them possible without a dollar in the pocket: whoever has lost everything can
     /// always earn a little. When all of a kind were done, they come again on the next evening.
     /// </summary>
     private bool OfferSide(int floor)
