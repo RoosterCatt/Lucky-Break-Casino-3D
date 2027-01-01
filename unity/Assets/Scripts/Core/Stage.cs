@@ -46,7 +46,7 @@ namespace Lbc
             Rooms(); Shader.SetGlobalTexture("_LbcRooms", _rooms); Shader.SetGlobalFloat("_LbcRoomMips", Mathf.Log(RoomSize, 2)); Shader.SetGlobalVector("_LbcAmbient", new Vector4(.5f, 2, 0, 0)); Shader.SetGlobalFloat("_LbcRoomCount", 0); _roomCount = _houseRooms = n;
         }
         private static Vector4[] _min, _max; private static int _houseRooms; private static void Rooms() { Shader.SetGlobalVectorArray("_LbcRoomMin", _min); Shader.SetGlobalVectorArray("_LbcRoomMax", _max); Shader.SetGlobalVectorArray("_LbcRoomEye", _eyes); }
-        /// <summary>The rooms of an upper floor take the places behind those of the hall. Their pictures come one side a frame.</summary>
+        /// <summary>The rooms of an upper floor take the places behind those of the hall. Their pictures come one side a frame (DirectX 12: all in the next frame).</summary>
         internal static void FloorRooms(Zone[] zones) { int n = Mathf.Min(zones.Length, 16 - _houseRooms); for (int i = 0; i < n; i++) Room(_houseRooms + i, zones[i]); _roomCount = _houseRooms + n; _roomsLeft = 6 * n; Rooms(); }
         internal static bool RoomsReady => _roomsLeft <= 0;
         private static void Room(int i, Zone z)
@@ -66,10 +66,12 @@ namespace Lbc
         internal static void Dress(GameObject house) { foreach (var r in house.GetComponentsInChildren<Renderer>()) { r.renderingLayerMask = BakedLayer; r.shadowCastingMode = ShadowCastingMode.Off; if (r.name.StartsWith("ceil_")) _ceil.Add(r.gameObject); foreach (var glass in r.sharedMaterials) if (glass != null && glass.HasProperty("_Emission")) { var e = glass.GetColor("_Emission"); float peak = e.maxColorComponent; if (peak > GlowCap) glass.SetColor("_Emission", new Color(e.r * GlowCap / peak, e.g * GlowCap / peak, e.b * GlowCap / peak, e.a)); } } }
         internal static Transform LampRoot => _lights;
         private const int RoomSize = 128; private static RenderTexture _rooms, _roomShot; private static Camera _roomEye; private static Vector4[] _eyes; private static int _roomCount, _roomsLeft;
-        /// <summary>Takes the pictures used for shine. Call again when the furniture changes: then one side of one room a frame, so that nothing stops.</summary>
+        /// <summary>Takes the pictures used for shine. Call again when the furniture changes: then one side of one room a frame, so that nothing stops.
+        /// With DirectX 12 all in the next frame: spread over many frames, the graphics card failed shortly after the last one (nvlddmkm 153, now and then a frozen game). See docs\playtest-2.md.</summary>
         /// <summary>For cameras that paint a felt, a screen or a mirror: no corner shadows, no afterwork. They cost several hundred MB and a few ms with every picture.</summary>
         public static void Plain(UniversalAdditionalCameraData d) { d.renderPostProcessing = false; d.renderShadows = false; d.requiresDepthOption = CameraOverrideOption.Off; d.requiresColorOption = CameraOverrideOption.Off; if (UniversalRenderPipeline.asset.rendererDataList.Length > 1) d.SetRenderer(1); }
         public static void RefreshProbes() { _roomsLeft = _roomCount * 6; if (!GameRoot.Ready || GameRoot.ShotTarget != null) while (_roomsLeft > 0) RoomShot(); }
+        private static void AllRooms() { int n = _roomsLeft; var w = System.Diagnostics.Stopwatch.StartNew(); while (_roomsLeft > 0) RoomShot(); if (GameRoot.Testing) Debug.Log($"SOAK COST {n} room photos {w.Elapsed.TotalMilliseconds:0.0} ms, the frame before {Time.unscaledDeltaTime * 1000:0} ms"); }
         private static void RoomShot()
         {
             int i = _roomCount * 6 - _roomsLeft--, room = i / 6, side = i % 6; _roomEye.transform.position = _eyes[room]; _roomEye.RenderToCubemap(_roomShot, 1 << side); if (side < 5) return;
@@ -87,7 +89,7 @@ namespace Lbc
 
         public static void LateTick()
         {
-            if (_roomsLeft > 0) RoomShot();
+            if (_roomsLeft > 0) { if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Direct3D12) AllRooms(); else RoomShot(); }
             bool on = Mirrors && Cam.transform.position.y < 4.5f; Shader.SetGlobalFloat("_LbcMirrorOn", on ? 1 : 0); _mirror.enabled = on; if (!on) return; int w = Mathf.Max(64, Cam.pixelWidth / 2), h = Mathf.Max(64, Cam.pixelHeight / 2);
             if (_mirrorTex == null || _mirrorTex.width != w || _mirrorTex.height != h) { if (_mirrorTex != null) _mirrorTex.Release(); _mirrorTex = new RenderTexture(w, h, 24, RenderTextureFormat.DefaultHDR) { useMipMap = true, autoGenerateMips = false, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp }; _mirrorTex.Create(); _mirror.targetTexture = _mirrorTex; Shader.SetGlobalTexture("_LbcMirror", _mirrorTex); }
             var flip = Matrix4x4.Scale(new Vector3(1, -1, 1)); _mirror.fieldOfView = Cam.fieldOfView; _mirror.aspect = Cam.aspect; _mirror.nearClipPlane = Cam.nearClipPlane; _mirror.farClipPlane = 40; _mirror.projectionMatrix = Cam.projectionMatrix; var p = Cam.transform.position; _mirror.transform.position = new Vector3(p.x, -p.y, p.z); _mirror.worldToCameraMatrix = Cam.worldToCameraMatrix * flip;
