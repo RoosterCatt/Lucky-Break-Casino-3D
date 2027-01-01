@@ -1,8 +1,9 @@
 # Packs the finished game for GitHub into artifacts\dist, without saved games and without the way to the 2D game on this PC.
 #   tools\package.ps1 3D-6              Windows from play\        ->  LuckyBreakCasino3D-3D-6-windows.zip
+#   tools\package.ps1 3D-6 -Folder artifacts\play_new     the same from tools\release.ps1 -Prepare
 #   tools\package.ps1 3D-6 -Linux       from artifacts\linux      ->  LuckyBreakCasino3D-3D-6-linux.tar.gz
-param([Parameter(Mandatory)][string]$Version, [switch]$Linux)
-$ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; $from = if ($Linux) { "$root\artifacts\linux" } else { "$root\play" }; $name = "LuckyBreakCasino3D-$Version-$(if ($Linux) { 'linux.tar.gz' } else { 'windows.zip' })"
+param([Parameter(Mandatory)][string]$Version, [switch]$Linux, [string]$Folder = '')
+$ErrorActionPreference = 'Stop'; $root = Split-Path $PSScriptRoot; $from = if ($Linux) { "$root\artifacts\linux" } elseif ($Folder) { (Resolve-Path -LiteralPath $Folder).Path } else { "$root\play" }; $name = "LuckyBreakCasino3D-$Version-$(if ($Linux) { 'linux.tar.gz' } else { 'windows.zip' })"
 # the build must be this version, and its rules the newest ones
 $managed = "$from\LuckyBreakCasino3D_Data\Managed"; if (-not [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes("$managed\Assembly-CSharp.dll")).Contains("$($Version -replace '(.)', "`$1`0")")) { throw "$from is not version $Version" }
 foreach ($d in Get-ChildItem "$root\unity\Assets\Plugins\Rules\*.dll") { if ((Get-FileHash $d).Hash -ne (Get-FileHash "$managed\$($d.Name)").Hash) { throw "$from has other rules: $($d.Name)" } }
