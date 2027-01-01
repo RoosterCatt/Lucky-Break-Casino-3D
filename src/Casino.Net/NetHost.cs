@@ -13,7 +13,8 @@ namespace Casino.Net
         public string GameVersion = "1"; public string Password = ""; public int MostPlayers = NetRules.MostPlayers;
         /// <summary>Movement updates a second.</summary>
         public int Rate = 10;
-        public int MostFromOneAddress = 8, MostHalfOpen = 8, MessagesPerSecond = 60, BytesPerSecond = 24000, WrongPasswords = 5;
+        public int MostFromOneAddress = 8, MostHalfOpen = 8, MessagesPerSecond = 60, BytesPerSecond = 24000, WrongPasswords = 5; /// <summary>Pieces of speech a second (one speaker makes 25), and how many may come at once after a stop of the line. More are thrown away.</summary>
+        public int VoicesPerSecond = 30, VoicesAtOnce = 25;
     }
 
     /// <summary>
@@ -25,7 +26,7 @@ namespace Casino.Net
         private sealed class Player
         {
             public int Id; public string Name = ""; public byte[] Look = Array.Empty<byte>(); public Account Account = new Account(); public byte[] Token = Array.Empty<byte>(); public Link? Link; public double LostAt; public bool Owner, Local; public string Address = "";
-            public readonly Told Told = new Told(); public readonly HashSet<SharedTable> Fresh = new HashSet<SharedTable>(); public double Heard, Messages, Bytes, Chats; public byte[]? Snapshot; public int SnapshotAt; /// <summary>Frames and table states on the way: sent, and seen by the client. The buffers of the system hide how slow a line is.</summary>
+            public readonly Told Told = new Told(); public readonly HashSet<SharedTable> Fresh = new HashSet<SharedTable>(); public double Heard, Messages, Bytes, Chats, Voices; public uint Spoken; public readonly VoiceLine Voice = new VoiceLine(); public byte[]? Snapshot; public int SnapshotAt; /// <summary>Frames and table states on the way: sent, and seen by the client. The buffers of the system hide how slow a line is.</summary>
             public uint Sent, Seen; public bool Due; public int OnTheWay => (int)(Sent - Seen);
         }
         /// <summary>Connected, but not in the game yet.</summary>
@@ -76,6 +77,17 @@ namespace Casino.Net
         public void RemoveFigure(int id) => _figures.Remove(id);
         /// <summary>Where a player is now, as reported.</summary>
         public bool Where(int player, out Stance at) { bool ok = _figures.Get(Figures.PlayerBase + player, out var f); at = f.At.Full; return ok; }
+
+        /// <summary>Somebody who is not on the floor (car park, washroom): 0 = on the floor, above 0 = everybody with the same number hears each other, below 0 = alone. Without it only the distance counts.</summary>
+        public Func<int, int>? RoomOf;
+        /// <summary>Could a word of this player reach that one?</summary>
+        public bool Hears(int speaker, int listener)
+        {
+            int a = RoomOf?.Invoke(speaker) ?? 0, b = RoomOf?.Invoke(listener) ?? 0; if (a != b || a < 0) return false; if (a > 0) return true; if (!_figures.Get(Figures.PlayerBase + speaker, out var f) || !_figures.Get(Figures.PlayerBase + listener, out var g)) return false;
+            double x = (f.At.X - g.At.X) / 100.0, z = (f.At.Z - g.At.Z) / 100.0; return x * x + z * z <= NetRules.VoiceReach * NetRules.VoiceReach;
+        }
+        /// <summary>Pieces of speech passed on, and thrown away because a line was slow or a player sent too many, for tests.</summary>
+        public long VoicesSent, VoicesDropped, VoicesTooMany;
 
         /// <summary>A free message to one player, or to all with player = 0.</summary>
         public void Tell(int player, int code, byte[] data) { if (data.Length > 16000) throw new ArgumentException("Too long"); _out.Write(); _out.Int(code, 0, 255); _out.Bytes(ref data, 16000); Send(Msg.Told, player); }
@@ -164,7 +176,7 @@ namespace Casino.Net
 
         private void Welcome(Player p, Link l, int seen)
         {
-            p.Link = l; p.LostAt = 0; p.Heard = Now; p.Messages = p.Bytes = 0; p.Sent = p.Seen = 0; p.Address = l.Address; p.Told.Forget(); p.Fresh.Clear(); foreach (var t in _tables) { t.SetAway(p.Id, false); if (t.Sees(p.Id)) p.Fresh.Add(t); }
+            p.Link = l; p.LostAt = 0; p.Heard = Now; p.Messages = p.Bytes = p.Voices = 0; p.Sent = p.Seen = p.Spoken = 0; p.Voice.Forget(); p.Address = l.Address; p.Told.Forget(); p.Fresh.Clear(); foreach (var t in _tables) { t.SetAway(p.Id, false); if (t.Sees(p.Id)) p.Fresh.Add(t); }
             _out.Write(); _out.Int(p.Id, 1, 255); _out.Bytes(ref p.Token, 16); decimal b = p.Account.Balance - p.Account.Ledger.Where(s => s.Number > seen).Sum(s => s.Net); _out.Exact(ref b, true); // the rounds the player missed follow one by one
             uint ms = Ms(Now); _out.UInt(ref ms); l.Send((byte)Msg.Welcome, _out);
             foreach (var s in p.Account.Ledger) if (s.Number > seen) { WriteSettled(s); l.Send((byte)Msg.Settled, _out); }
@@ -174,12 +186,12 @@ namespace Casino.Net
         private void Listen(Player p, double dt)
         {
             var l = p.Link; if (l == null) { if (Now - p.LostAt > NetRules.ReturnTime) Remove(p, Refusal.Lost); return; }
-            l.Work(); p.Messages = Math.Max(0, p.Messages - dt * _o.MessagesPerSecond); p.Bytes = Math.Max(0, p.Bytes - dt * _o.BytesPerSecond); p.Chats = Math.Max(0, p.Chats - dt);
+            l.Work(); p.Messages = Math.Max(0, p.Messages - dt * _o.MessagesPerSecond); p.Bytes = Math.Max(0, p.Bytes - dt * _o.BytesPerSecond); p.Chats = Math.Max(0, p.Chats - dt); p.Voices = Math.Max(0, p.Voices - dt * _o.VoicesPerSecond);
             while (l.Next(out byte type, _in))
             {
-                p.Heard = Now; int size = _in.End - _in.Pos + Link.Head;
-                if (!p.Local) { p.Messages++; p.Bytes += size; if (p.Messages > _o.MessagesPerSecond * 4 || p.Bytes > _o.BytesPerSecond * 4) { l.Close("Too many messages"); break; } }
-                if (type == (byte)Msg.Leave) { l.Close("Left"); p.Link = null; Remove(p, Refusal.Left); return; }
+                p.Heard = Now; int size = _in.End - _in.Pos + Link.Head; bool extra = type == (byte)Msg.Voice && ++p.Voices > _o.VoicesAtOnce; if (extra) p.Voices--;
+                if (!p.Local && (extra || type != (byte)Msg.Voice)) { p.Messages++; /* speech has a limit of its own; only what is above it counts here, so that a real flood still ends */ p.Bytes += size; if (p.Messages > _o.MessagesPerSecond * 4 || p.Bytes > _o.BytesPerSecond * 4) { l.Close("Too many messages"); break; } }
+                if (extra) { p.Spoken++; VoicesTooMany++; continue; } if (type == (byte)Msg.Leave) { l.Close("Left"); p.Link = null; Remove(p, Refusal.Left); return; }
                 if (!Hear(p, l, (Msg)type)) { l.Close("Broken message"); break; } if (p.Link != l) return; // kicked while listening
             }
             l.Finish(); if (!l.Closed && !p.Local && Now - p.Heard > NetRules.Timeout) l.Close("Connection lost");
@@ -197,7 +209,8 @@ namespace Casino.Net
         {
             switch (type)
             {
-                case Msg.Ping: { uint t = 0, seen = 0; _in.UInt(ref t); _in.UInt(ref seen); if (!_in.Clean || seen > p.Sent || seen < p.Seen) return false; p.Seen = seen; _out.Write(); _out.UInt(ref t); uint h = Ms(Now); _out.UInt(ref h); l.Send((byte)Msg.Pong, _out); return true; }
+                case Msg.Ping: { uint t = 0, seen = 0, heard = 0; _in.UInt(ref t); _in.UInt(ref seen); _in.UInt(ref heard); if (!_in.Clean || seen > p.Sent || seen < p.Seen || !p.Voice.Seen(heard, Now)) return false; p.Seen = seen; _out.Write(); _out.UInt(ref t); uint h = Ms(Now); _out.UInt(ref h); _out.UInt(ref p.Spoken); l.Send((byte)Msg.Pong, _out); return true; }
+                case Msg.Voice: { int at = _in.Pos, n = _in.End - at; if (n != 2 + VoiceCodec.Bytes || _in.Data[at + 4] > 88) return false; p.Spoken++; _out.Write(); _out.Int(p.Id, 1, 255); _out.Copy(_in.Data, at, n); PassOn(p); return true; }
                 case Msg.Move: { var s = default(Small); s.Io(_in); if (!_in.Clean) return false; _figures.Set(Figures.PlayerBase + p.Id, s); return true; }
                 case Msg.Chat:
                     {
@@ -237,6 +250,15 @@ namespace Casino.Net
 
         // ---------------------------------------------------------------- sending
         private void Send(Msg m, int player) { foreach (var p in _players) if (player == 0 || p.Id == player) p.Link?.Send((byte)m, _out); }
+        /// <summary>Speech goes only to those who can hear it, and only onto a free line: it is thrown away rather than let bets or steps wait. Nothing is kept.</summary>
+        private void PassOn(Player from)
+        {
+            foreach (var p in _players)
+            {
+                if (p == from || !(p.Link is { Closed: false } l) || !Hears(from.Id, p.Id)) continue; if (!p.Local && (!p.Voice.Free(l, Now) || p.Due && !l.Idle)) { VoicesDropped++; continue; } // Due: a step waits for an empty line, and goes first
+                l.Send((byte)Msg.Voiced, _out); p.Voice.Sent(Now); VoicesSent++;
+            }
+        }
         private void Deny(Link l, string why) { _out.Write(); _out.Str(ref why, NetRules.ChatLength); l.Send((byte)Msg.Denied, _out); }
         private void WriteSettled(Settlement s) { _out.Write(); s.Io(_out); }
         private PlayerInfo Info(Player p) => new PlayerInfo { Id = p.Id, Name = p.Name, Look = p.Look, Away = p.Link == null, Owner = p.Owner, Host = p.Local };

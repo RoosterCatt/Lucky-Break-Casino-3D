@@ -89,6 +89,8 @@ namespace Casino.Net
             if (Writing) Buffer.BlockCopy(v, 0, Data, Pos, n); else { v = new byte[n]; Buffer.BlockCopy(Data, Pos, v, 0, n); }
             Pos += n;
         }
+        /// <summary>Writes a part of somebody's bytes as they are.</summary>
+        public void Copy(byte[] from, int at, int n) { if (!Writing) throw new InvalidOperationException(); Room(n); Buffer.BlockCopy(from, at, Data, Pos, n); Pos += n; }
         public delegate void Item<T>(Pack p, ref T item);
         public void List<T>(ref List<T> list, int max, Item<T> item)
         {

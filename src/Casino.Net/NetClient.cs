@@ -20,7 +20,7 @@ namespace Casino.Net
     {
         public const int MostSnapshot = 4 << 20;
         private readonly JoinInfo _me; private readonly string _address = ""; private readonly int _port; private readonly Pack _in = new Pack(0), _out = new Pack(1024); private Link? _link; private Socket? _trying; private Task<IPAddress[]>? _asking; private IPAddress[] _ways = Array.Empty<IPAddress>(); private int _way; private byte[] _token = Array.Empty<byte>(), _salt = Array.Empty<byte>(); private Task<byte[]>? _key; private JoinMessage? _join; private byte[] _nonce = Array.Empty<byte>();
-        private double _now, _since, _heard, _nextPing, _nextTry, _lostAt, _nextMove; private double _offset; private readonly Queue<(double rtt, double offset)> _clock = new Queue<(double, double)>(); private Small _at, _sentAt; private bool _hasAt, _sent, _started; private int _seen; private readonly Dictionary<int, RemoteFigure> _figures = new Dictionary<int, RemoteFigure>(); private byte[]? _part; private uint _got; private readonly List<byte[]> _early = new List<byte[]>();
+        private double _now, _since, _heard, _nextPing, _nextTry, _lostAt, _nextMove; private double _offset; private readonly Queue<(double rtt, double offset)> _clock = new Queue<(double, double)>(); private Small _at, _sentAt; private bool _hasAt, _sent, _started; private int _seen; private readonly Dictionary<int, RemoteFigure> _figures = new Dictionary<int, RemoteFigure>(); private byte[]? _part; private uint _got, _voiced; private double _talkAt = -9; private readonly VoiceLine _voice = new VoiceLine(); private readonly List<byte[]> _early = new List<byte[]>();
 
         public ClientState State { get; private set; } = ClientState.Connecting; public Refusal Reason { get; private set; } public string Message { get; private set; } = ""; public int Id { get; private set; }
         /// <summary>Movement messages a second.</summary>
@@ -37,7 +37,8 @@ namespace Casino.Net
         public event Action<ClientState>? StateChanged; public event Action? PlayersChanged, PlacesChanged; public event Action<int, string>? Chatted; public event Action<int, byte[]>? Told; /// <summary>A shared table changed: what this player may see of it.</summary>
         public event Action<TableState>? TableChanged; public event Action<TableInfo>? SeatsChanged; /// <summary>A round is over: book it with Session.Round. Comes exactly once for each round, also after a lost connection.</summary>
         public event Action<Settlement>? Settled; /// <summary>The host said no; the text can be shown.</summary>
-        public event Action<string>? Denied; public event Action<int>? FigureGone; public event Action<OwnerAnswer>? OwnerAnswered; public event Action<byte[]>? OwnerSnapshot, OwnerChanged;
+        public event Action<string>? Denied; public event Action<int>? FigureGone; public event Action<OwnerAnswer>? OwnerAnswered; public event Action<byte[]>? OwnerSnapshot, OwnerChanged; /// <summary>Somebody near speaks: player, number of the piece, and where the bytes lie (only valid until the handler returns).</summary>
+        public event Action<int, int, byte[], int>? Voiced;
 
         /// <summary>Joins a host. Nothing happens before the first Pump.</summary>
         public NetClient(string address, int port, JoinInfo me) { _address = address; _port = port; _me = me; }
@@ -53,6 +54,11 @@ namespace Casino.Net
         public void Claim(string place, bool on = true) { if (!Ready) return; _out.Write(); _out.Str(ref place, NetRules.PlaceLength); _out.Bool(ref on); Send(Msg.Claim); }
         /// <summary>Call this every frame with where the player is; it is sent when it changed and the line is free.</summary>
         public void Move(in Stance at) { _at = Small.Of(at); _hasAt = true; }
+        /// <summary>Sends 40 ms of speech (see VoiceCodec). Goes up by one with every piece, also with those that are not sent. False = not sent, the line has more important things to do.</summary>
+        public bool Speak(int number, byte[] piece)
+        {
+            if (!Ready || piece.Length != VoiceCodec.Bytes || !_voice.Free(_link!, _now) || _hasAt && _now >= _nextMove && !_link!.Idle && !_at.Equals(_sentAt)) return false; _out.Write(); _out.Int(number & 0xFFFF, 0, 65535); _out.Copy(piece, 0, piece.Length); Send(Msg.Voice); _voice.Sent(_now); _talkAt = _now; return true;
+        }
         /// <summary>Money that changed away from the shared tables (slots, loans, paying a debt).</summary>
         public void ReportMoney(decimal change) { if (change == 0) return; Balance += change; if (!Ready) { _me.Balance = Id == 0 ? _me.Balance + change : _me.Balance; if (Id != 0) _later += change; return; } SendMoney(change); }
         private decimal _later; private void SendMoney(decimal m) { _out.Write(); _out.Exact(ref m, true); Send(Msg.OwnMoney); }
@@ -98,7 +104,7 @@ namespace Casino.Net
             l.Finish(); if (!l.Closed && now - _heard > NetRules.Timeout) l.Close("Connection lost"); if (l.Closed) { Broken(); return; }
             if (State == ClientState.In)
             {
-                if (now >= _nextPing) { _nextPing = now + .25; _out.Write(); uint t = (uint)(ulong)(now * 1000); _out.UInt(ref t); _out.UInt(ref _got); Send(Msg.Ping); }
+                if (now >= _nextPing) { _nextPing = now + (now - _talkAt < 1 ? .1 : .25); /* while somebody speaks the two sides watch the line closely */ _out.Write(); uint t = (uint)(ulong)(now * 1000); _out.UInt(ref t); _out.UInt(ref _got); _out.UInt(ref _voiced); Send(Msg.Ping); }
                 if (_hasAt && now >= _nextMove && l.Idle && (!_sent || !_at.Equals(_sentAt))) { _nextMove = now + 1.0 / Rate; _sent = true; _sentAt = _at; _out.Write(); _at.Io(_out); Send(Msg.Move); }
                 double show = HostMs - NetRules.Smoothing * 1000; foreach (var f in _figures.Values) f.Step(show);
             }
@@ -157,17 +163,18 @@ namespace Casino.Net
                 case Msg.Welcome:
                     {
                         int id = p.Int(0, 1, 255); var token = Array.Empty<byte>(); decimal b = 0; uint ms = 0; p.Bytes(ref token, 16); p.Exact(ref b, true); p.UInt(ref ms); if (!p.Clean) return false; if (Id != 0 && id != Id) { End(Refusal.Lost, "The place is gone"); return true; }
-                        Id = id; _token = token; Balance = b; _offset = ms / 1000.0 - _now; _clock.Clear(); _figures.Clear(); _states.Clear(); _tables.Clear(); _sent = false; _nextPing = 0; _got = 0; _part = null; _early.Clear(); Go(ClientState.In); if (_later != 0) { decimal m2 = _later; _later = 0; Balance += m2; SendMoney(m2); } return true;
+                        Id = id; _token = token; Balance = b; _offset = ms / 1000.0 - _now; _clock.Clear(); _figures.Clear(); _states.Clear(); _tables.Clear(); _sent = false; _nextPing = 0; _got = _voiced = 0; _voice.Forget(); _part = null; _early.Clear(); Go(ClientState.In); if (_later != 0) { decimal m2 = _later; _later = 0; Balance += m2; SendMoney(m2); } return true;
                     }
                 case Msg.Pong:
                     {
-                        uint sent = 0, host = 0; p.UInt(ref sent); p.UInt(ref host); if (!p.Clean) return false; double rtt = unchecked((uint)(ulong)(_now * 1000) - sent) / 1000.0; if (rtt > 60) return true; Delay = rtt; _clock.Enqueue((rtt, host / 1000.0 + rtt / 2 - _now)); if (_clock.Count > 20) _clock.Dequeue();
+                        uint sent = 0, host = 0, heard = 0; p.UInt(ref sent); p.UInt(ref host); p.UInt(ref heard); if (!p.Clean) return false; _voice.Seen(heard, _now); double rtt = unchecked((uint)(ulong)(_now * 1000) - sent) / 1000.0; if (rtt > 60) return true; Delay = rtt; _clock.Enqueue((rtt, host / 1000.0 + rtt / 2 - _now)); if (_clock.Count > 20) _clock.Dequeue();
                         double best = double.MaxValue; foreach (var c in _clock) if (c.rtt < best) { best = c.rtt; _offset = c.offset; } return true; // the quickest answer has the smallest error
                     }
                 case Msg.Players: { var list = new List<PlayerInfo>(); p.List(ref list, NetRules.MostPlayers, PlayerInfo.Io); if (!p.Clean) return false; Players = list; PlayersChanged?.Invoke(); return true; }
                 case Msg.Places: { var list = new List<KeyValuePair<string, int>>(); p.List(ref list, 64, NetHost.PlaceIo); if (!p.Clean) return false; var d = new Dictionary<string, int>(); foreach (var x in list) d[x.Key] = x.Value; Places = d; PlacesChanged?.Invoke(); return true; }
                 case Msg.Frame: _got++; return Frame(p);
                 case Msg.Chatted: { int who = p.Int(0, 1, 255); string t = ""; p.Str(ref t, NetRules.ChatLength); if (!p.Clean) return false; Chatted?.Invoke(who, t); return true; }
+                case Msg.Voiced: { int who = p.Int(0, 1, 255), number = p.Int(0, 0, 65535), at = p.Pos; if (p.Bad || p.End - at != VoiceCodec.Bytes) return false; _voiced++; _talkAt = _now; Voiced?.Invoke(who, number, p.Data, at); return true; }
                 case Msg.Told: { int c = p.Int(0, 0, 255); var d = Array.Empty<byte>(); p.Bytes(ref d, 16000); if (!p.Clean) return false; Told?.Invoke(c, d); return true; }
                 case Msg.Seats: { var t = new TableInfo(); t.Io(p); if (!p.Clean) return false; int i = _tables.FindIndex(x => x.Index == t.Index); if (i < 0) _tables.Add(t); else _tables[i] = t; SeatsChanged?.Invoke(t); return true; }
                 case Msg.State: { var t = new TableState(); t.Io(p); if (!p.Clean) return false; _got++; _states[t.Index] = t; TableChanged?.Invoke(t); return true; }

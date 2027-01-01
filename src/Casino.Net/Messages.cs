@@ -7,20 +7,20 @@ namespace Casino.Net
 {
     public static class NetRules
     {
-        public const int Protocol = 8, DefaultPort = 27315, MostPlayers = 8;
+        public const int Protocol = 9, DefaultPort = 27315, MostPlayers = 8;
         public const int NameLength = 20, ChatLength = 200, PasswordLength = 64, LookBytes = 32, PlaceLength = 32, FreeBytes = 1024;
         /// <summary>Longest message a client may send.</summary>
         public const int ClientContent = 1400;
-        public const double Timeout = 10, JoinTime = 10, ReturnTime = 60, MoveEvery = .1, Smoothing = .15;
+        public const double Timeout = 10, VoiceReach = 14, JoinTime = 10, ReturnTime = 60, MoveEvery = .1, Smoothing = .15;
     }
 
     /// <summary>Everything that travels. The number is the type byte.</summary>
     internal enum Msg : byte
     {
         // client to host
-        Hello = 1, Join = 2, Ping = 3, Move = 4, Chat = 5, Wish = 6, Claim = 7, Table = 8, OwnMoney = 9, Owner = 10, Leave = 11,
+        Hello = 1, Join = 2, Ping = 3, Move = 4, Chat = 5, Wish = 6, Claim = 7, Table = 8, OwnMoney = 9, Owner = 10, Leave = 11, Voice = 12,
         // host to client
-        Challenge = 64, Refused = 65, Welcome = 66, Pong = 67, Players = 68, Frame = 69, Chatted = 70, Told = 71, Places = 72, State = 73, Seats = 74, Settled = 75, Denied = 76, Kicked = 77, OwnerAnswer = 78, OwnerPart = 79, OwnerChange = 80
+        Challenge = 64, Refused = 65, Welcome = 66, Pong = 67, Players = 68, Frame = 69, Chatted = 70, Told = 71, Places = 72, State = 73, Seats = 74, Settled = 75, Denied = 76, Kicked = 77, OwnerAnswer = 78, OwnerPart = 79, OwnerChange = 80, Voiced = 81
     }
 
     public enum Refusal { None, WrongVersion, WrongPassword, Full, Banned, TooMany, BadName, NotAGame, Kicked, Unreachable, Lost, Left, HostLeft }

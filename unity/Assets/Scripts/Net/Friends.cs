@@ -16,7 +16,7 @@ namespace Lbc
     /// </summary>
     public static partial class Friends
     {
-        public static string Version = "3D-11";
+        public static string Version = "3D-12";
         public static NetHost Host { get; private set; } public static NetClient Me { get; private set; }
         public static bool On => Me != null; public static bool Hosting => Host != null; /// <summary>The crowd comes from another computer.</summary>
         public static bool Remote => Me != null && Host == null;
@@ -41,13 +41,13 @@ namespace Lbc
             Stop(); Prepare(); var host = new NetHost(new HostOptions { GameVersion = Version, Password = password ?? "" }, Session.Rng);
             try { host.Listen(port, address); } catch (SocketException e) { host.Dispose(); return e.SocketErrorCode == SocketError.AddressAlreadyInUse || e.SocketErrorCode == SocketError.AccessDenied ? "Port " + port + " is taken by another program. Try another number" : "The port did not open: " + e.Message; }
             catch (ArgumentOutOfRangeException) { host.Dispose(); return "The port is a number from 1 to 65535"; }
-            Host = host; foreach (var s in GameRoot.Stations) if (s is ISharedGame g) host.AddTable(Limited(g.NetMake(s.Plot.id), s)); host.TableFailed += (t, e) => Debug.LogError("Shared table " + t + ": " + e);
+            Host = host; host.RoomOf = Voice.RoomOf; foreach (var s in GameRoot.Stations) if (s is ISharedGame g) host.AddTable(Limited(g.NetMake(s.Plot.id), s)); host.TableFailed += (t, e) => Debug.LogError("Shared table " + t + ": " + e);
             Listen(host.LocalClient(Card(name, look))); return null;
         }
         public static void Join(string address, int port, string password, string name, int look) { Stop(); Prepare(); var me = Card(name, look); me.Password = password ?? ""; Listen(new NetClient(address.Trim(), port, me)); }
         private static void Listen(NetClient me)
         {
-            Me = me; Why = LastWhy = ""; _entered = _said = false; _at = null; _place = null; _seat = -1; _slow = _fast = 0; Actors.Begin(); FriendsUi.Begin();
+            Me = me; Why = LastWhy = ""; _entered = _said = false; _at = null; _place = null; _seat = -1; _slow = _fast = 0; Actors.Begin(); FriendsUi.Begin(); Voice.Begin(me);
             me.Settled += s => { if (_tables.TryGetValue(s.Table, out var t)) t.Booked(s); else Session.Round(s.Staked, s.Returned); };
             me.TableChanged += s => { foreach (var t in _list) if (t.Index == s.Index) t.Told(s); }; me.SeatsChanged += i => { if (_tables.TryGetValue(i.Id, out var t)) t.Index = i.Index; _slow = 0; }; me.Denied += t => { Hud.Toast(t, Pal.Lose); if (_seat >= 0 && _at?.Net != null && _at.Net.MySeat == null) _asked = 99; }; me.Chatted += FriendsUi.Hear; me.FigureGone += Actors.Gone; me.PlayersChanged += FriendsUi.People; me.StateChanged += Changed; me.PlacesChanged += Places;
         }
@@ -61,7 +61,7 @@ namespace Lbc
         {
             if (Me == null) return; var me = Me; var host = Host; if (_at != null && _seat >= 0) me.GetUp(_at.Plot.id);
             if (me.State == ClientState.In) for (int i = 0; i < 40 && (i < 3 || me.OnTables > 0 || !TeamPot.Last()); i++) { double now = Time.realtimeSinceStartupAsDouble; host?.Pump(now); me.Pump(now); if (host == null || !TeamPot.Last()) System.Threading.Thread.Sleep(10); }
-            foreach (var t in _list) t.Flush(); me.Leave(); foreach (var t in _list) { t.Flush(); t.Close(); } Watched.End(); Gifts.End(); TeamPot.End(); _list.Clear(); _tables.Clear(); Me = null; host?.Dispose(); Host = null; Mayhem.Local = 1; Actors.End(); _at = null; _seat = -1; _place = null;
+            foreach (var t in _list) t.Flush(); Voice.End(); me.Leave(); foreach (var t in _list) { t.Flush(); t.Close(); } Watched.End(); Gifts.End(); TeamPot.End(); _list.Clear(); _tables.Clear(); Me = null; host?.Dispose(); Host = null; Mayhem.Local = 1; Actors.End(); _at = null; _seat = -1; _place = null;
         }
 
         // ---- every frame
@@ -79,7 +79,7 @@ namespace Lbc
         {
             if (Me == null) return; if (_entered && !(GameRoot.Mode is GuestMode)) { Stop(); return; } _watch.Restart(); Part(-1); _own = 0; _steps = ""; if (GameRoot.Testing) { _cpu = Cpu?.Invoke() ?? 0; _gc = GC.CollectionCount(0); }
             double now = Time.realtimeSinceStartupAsDouble; if (Host != null) { if (_entered && (_fast -= dt) < 0) { _fast = .1f; double c = Clock(); Crowd.Publish(Host); Crowd.PublishOther(); Step(c, "crowd"); } Part(0); double h = Clock(); Host.Pump(now); Step(h, "host"); Part(1); }
-            var g = GameRoot.Mode as GuestMode; if (_entered && g != null) Myself(g, dt); double m = Clock(); Me.Pump(now); Step(m, "me"); if (Me == null) return; Part(2); CostNet += _watch.Elapsed.TotalMilliseconds;
+            var g = GameRoot.Mode as GuestMode; if (_entered && g != null) { Myself(g, dt); double v = Clock(); Voice.Tick(dt); Step(v, "voice"); } double m = Clock(); Me.Pump(now); Step(m, "me"); if (Me == null) return; Part(2); CostNet += _watch.Elapsed.TotalMilliseconds;
             if (Me.State == ClientState.Ended) { LastWhy = Why = Me.Message == "" ? "The game together is over" : Me.Message; bool inside = _entered; Stop(); if (inside) GameRoot.Go("MenuMode"); return; }
             if (_entered) { decimal owed = 0; foreach (var t in _list) { t.Tick(dt); owed += t.Waiting; } Gifts.Tick(dt); TeamPot.Tick(dt); decimal d = Session.ToBet + owed - Me.Balance; if (d != 0) Me.ReportMoney(d); TeamPot.After(); GuestMob.FarTick(dt); Watched.Tick(dt); Part(3); if ((_slow -= dt) < 0) { _slow = .25f; double w = Clock(); Seats(); Step(w, "seats"); } Part(4); }
             _watch.Stop(); double ms = _watch.Elapsed.TotalMilliseconds - _own; Spike(ms, "net"); Cost += ms; CostWorst = Math.Max(CostWorst, ms); Frames++; if (_entered) { double was = Actors.Cost; Actors.Tick(dt); Spike(Actors.Cost - was, "people"); }

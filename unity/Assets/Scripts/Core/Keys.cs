@@ -22,7 +22,7 @@ namespace Lbc
         Phone, CamForward, CamBack, CamLeft, CamRight, TurnLeft, TurnRight, Closer, Farther, Pause, Speed1, Speed2, Speed3, OnFoot,
         Games, Staff, House, Adverts, Books, Goals, Words, NextProblem, Cameras, Security, PlaceTurn, PlaceMode, SkipStep,
         Confirm, PayBack,
-        Menu, QuickSave, QuickLoad, HideScreen, FullScreen, Picture, Chat, Voice, Team, Signal
+        Menu, QuickSave, QuickLoad, HideScreen, FullScreen, Picture, Chat, Speak, Team, Signal
     }
 
     /// <summary>The player's keys: two for every action, changeable, kept in Saves\keys.json.</summary>
@@ -69,7 +69,7 @@ namespace Lbc
             Add(g, Act.Games, "Games", o, KeyCode.T); Add(g, Act.Staff, "Staff", o, KeyCode.F); Add(g, Act.House, "House", o, KeyCode.H); Add(g, Act.Adverts, "Adverts", o, KeyCode.V); Add(g, Act.Books, "Books", o, KeyCode.B); Add(g, Act.Goals, "Goals", o, KeyCode.J); Add(g, Act.Words, "Words", o, KeyCode.L); Add(g, Act.NextProblem, "Next problem", o, KeyCode.N); Add(g, Act.Cameras, "Cameras of the house", o, KeyCode.C, KeyCode.None, false, true); Add(g, Act.Security, "Security", o, KeyCode.K, KeyCode.None, false, true);
             Add(g, Act.PlaceTurn, "Turn what you hold", o | On.OwnerFoot, KeyCode.R); Add(g, Act.PlaceMode, "Build mode", o | On.OwnerFoot, KeyCode.Z); Add(g, Act.SkipStep, "Tutorial: next step", o | On.OwnerFoot, KeyCode.X);
             g = "Everywhere"; Add(g, Act.Menu, "Menu, back", On.All, KeyCode.Escape, KeyCode.None, true); Add(g, Act.Confirm, "OK, next", On.Owner | On.Dialog, KeyCode.Return, KeyCode.KeypadEnter); Add(g, Act.PayBack, "Pay back at the cashier", On.Dialog, KeyCode.P); Add(g, Act.QuickSave, "Quick save", On.All, KeyCode.F5); Add(g, Act.QuickLoad, "Load the quick save", On.All, KeyCode.F9); Add(g, Act.HideScreen, "Hide the interface", On.All, KeyCode.F10); Add(g, Act.FullScreen, "Full screen or window", On.All, KeyCode.F11); Add(g, Act.Picture, "Take a picture", On.All, KeyCode.F12);
-            Add(g, Act.Chat, "Chat with friends", On.Foot | On.Tables, KeyCode.Return, KeyCode.None, false, false); Add(g, Act.Team, "Shared money with friends", On.Foot | On.Tables, KeyCode.O); Add(g, Act.Signal, "Signal to friends (hold)", On.Foot | On.Tables, KeyCode.L); Add(g, Act.Voice, "Voice of friends on or off", On.All, KeyCode.None, KeyCode.None, false, true);
+            Add(g, Act.Chat, "Chat with friends", On.Foot | On.Tables, KeyCode.Return, KeyCode.None, false, false); Add(g, Act.Team, "Shared money with friends", On.Foot | On.Tables, KeyCode.O); Add(g, Act.Signal, "Signal to friends (hold)", On.Foot | On.Tables, KeyCode.L); Add(g, Act.Speak, "Speak to friends (hold)", On.Foot | On.Tables | On.Dialog, KeyCode.F1, KeyCode.Mouse3);
         }
 
         public static Def Of(Act a) => _by[a];

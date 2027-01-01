@@ -32,7 +32,7 @@ public class HostileTests
             var evil = h.Tcp("Evil", r.Next(0, 1000)); h.Until(() => evil.State == ClientState.In, what: "evil in"); var line = evil.Line!; var p = new Pack();
             for (int k = 0; k < 40 && !line.Closed; k++)
             {
-                p.Write(); int type = r.Next(1, 12), n = r.Next(0, 60); if (type == 11 && r.Next(5) != 0) type = 8;
+                p.Write(); int type = r.Next(1, 13), n = r.Next(0, 60); if (type == 11 && r.Next(5) != 0) type = 8;
                 if (type == 8 && r.Next(3) != 0) { var a = new TableAct { Table = r.Next(0, 12), Op = (TableOp)r.Next(0, 9), Step = r.Next(2) == 0 ? tables[r.Next(tables.Count)].Step : r.Next(), A = Few(r), B = r.Next(3) == 0 ? r.Next(65536) : Few(r), Amount = r.Next(4) == 0 ? Pack.MostMoney : r.Next(0, 100000) / 100m, List = Enumerable.Range(0, r.Next(17)).Select(_ => r.Next(256)).ToList() }; a.Io(p); }
                 else if (type == 9 && r.Next(2) == 0) { decimal m = r.Next(2) == 0 ? -Pack.MostMoney : Pack.MostMoney; p.Exact(ref m, true); }
                 else for (int i = 0; i < n; i++) p.Int(r.Next(256), 0, 255);
@@ -48,7 +48,7 @@ public class HostileTests
 
     [Fact] public void Flood_ends_the_flooder()
     {
-        using var h = new House(sockets: true); var good = h.Tcp("Good"); var evil = h.Tcp("Evil"); h.AllIn(); var l = evil.Line!; h.All.Remove(evil); var p = new Pack(); p.Write(); uint t = 1; p.UInt(ref t); t = 0; p.UInt(ref t); for (int i = 0; i < 5000 && !l.Closed; i++) l.Send((byte)Net.Msg.Ping, p); l.Work(); h.For(.3); Assert.True(good.Players.Single(x => x.Id == evil.Id).Away); Assert.Equal(ClientState.In, good.State);
+        using var h = new House(sockets: true); var good = h.Tcp("Good"); var evil = h.Tcp("Evil"); h.AllIn(); var l = evil.Line!; h.All.Remove(evil); var p = new Pack(); p.Write(); uint t = 1; p.UInt(ref t); t = 0; p.UInt(ref t); p.UInt(ref t); for (int i = 0; i < 5000 && !l.Closed; i++) l.Send((byte)Net.Msg.Ping, p); l.Work(); h.For(.3); Assert.True(good.Players.Single(x => x.Id == evil.Id).Away); Assert.Equal(ClientState.In, good.State);
     }
     [Fact] public void Client_survives_a_broken_host()
     {
@@ -57,7 +57,7 @@ public class HostileTests
         {
             var c = new NetClient("127.0.0.1", port, new JoinInfo { Name = "A" }); for (int k = 0; k < 100 && !door.Pending(); k++) { c.Pump(now += .01); Thread.Sleep(1); } using var s = door.AcceptSocket(); s.Blocking = true;
             if (i % 2 == 0) { var w = new Pack(); w.Write(); w.Int(1, 1, 255); var token = new byte[16]; w.Bytes(ref token, 16); decimal m = 1; w.Exact(ref m, true); uint u = 5; w.UInt(ref u); Throw(s, Msg(66, w.ToArray())); }
-            for (int k = 0; k < 20; k++) { var b = new byte[r.Next(0, 200)]; r.NextBytes(b); Throw(s, Msg(r.Next(64, 81), b)); c.Pump(now += .02); } Thread.Sleep(1); for (int k = 0; k < 5; k++) c.Pump(now += .02); Assert.NotEqual(ClientState.Joining, c.State); c.Dispose();
+            for (int k = 0; k < 20; k++) { var b = new byte[r.Next(0, 200)]; r.NextBytes(b); Throw(s, Msg(r.Next(64, 82), b)); c.Pump(now += .02); } Thread.Sleep(1); for (int k = 0; k < 5; k++) c.Pump(now += .02); Assert.NotEqual(ClientState.Joining, c.State); c.Dispose();
         }
         door.Stop();
     }

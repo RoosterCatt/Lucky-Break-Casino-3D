@@ -9,11 +9,13 @@ namespace Lbc
     /// <summary>Settings of the player and their pages: Sound, Picture, Play, Keys. Everything works at once and is kept in Saves\options.json.</summary>
     public static class Options
     {
-        [Serializable] private class Data { public float effects = .8f, music = .45f, room = .6f, bright = 1, mouse = 1, scale = 1, fov = 66, text = 1; public bool mirrors = true, bob = true, smooth = true, shadows = true, rate, flip, words = true, tutorial = true; public int quality = 2, people = 2, limit = 0, mob = 0, width = 1600, height = 675; public int version = 2; }
+        [Serializable] private class Data { public float effects = .8f, music = .45f, room = .6f, bright = 1, mouse = 1, scale = 1, fov = 66, text = 1; public bool mirrors = true, bob = true, smooth = true, shadows = true, rate, flip, words = true, tutorial = true; public int voice = 1; public string mic = ""; public float friends = .8f; public int quality = 2, people = 2, limit = 0, mob = 0, width = 1600, height = 675; public int version = 2; }
         private static Data _d = new Data(); private static string Path => System.IO.Path.Combine(Session.Folder, "options.json");
         public static float Mouse { get => _d.mouse; set => _d.mouse = value; } public static bool Bob { get => _d.bob; set => _d.bob = value; } public static bool FlipMouse => _d.flip;
         /// <summary>Field of view while walking, 50 to 90.</summary>
         public static float View => _d.fov; public static float TextSize => _d.text; public static bool ShowRate => _d.rate;
+        /// <summary>My voice for friends: 0 off, 1 hold a key, 2 always on. The microphone by name, "" = the standard one. Loudness of friends.</summary>
+        public static int VoiceMode { get => _d.voice; set => _d.voice = value; } public static string VoiceMic { get => _d.mic; set => _d.mic = value; } public static float VoiceFriends { get => _d.friends; set => _d.friends = value; }
         /// <summary>Lines of what people say on the screen.</summary>
         public static bool Subtitles => _d.words; /// <summary>A new house asks whether the owner wants the tutorial.</summary>
         public static bool AskTutorial { get => _d.tutorial; set => _d.tutorial = value; }
@@ -25,7 +27,7 @@ namespace Lbc
         public static void Load()
         {
             _d = new Data(); try { if (File.Exists(Path)) _d = JsonUtility.FromJson<Data>(File.ReadAllText(Path)) ?? _d; } catch { try { File.Copy(Path, Path + ".damaged", true); } catch { } SaveFile.Notes.Add("The settings could not be read. The standard is used."); _d = new Data(); }
-            float C(float v, float a, float b, float standard) => float.IsNaN(v) ? standard : Mathf.Clamp(v, a, b); _d.effects = C(_d.effects, 0, 1, .8f); _d.music = C(_d.music, 0, 1, .45f); _d.room = C(_d.room, 0, 1, .6f); _d.bright = C(_d.bright, .6f, 1.4f, 1); _d.mouse = C(_d.mouse, .3f, 2, 1); _d.scale = C(_d.scale, .5f, 1, 1); _d.fov = C(_d.fov, 50, 90, 66); _d.text = C(_d.text, 1, 1.2f, 1); _d.limit = Mathf.Clamp(_d.limit, 0, Limits.Length - 1); _d.people = Mathf.Clamp(_d.people, 0, 2); _d.quality = Mathf.Clamp(_d.quality, 0, 3);
+            float C(float v, float a, float b, float standard) => float.IsNaN(v) ? standard : Mathf.Clamp(v, a, b); _d.effects = C(_d.effects, 0, 1, .8f); _d.music = C(_d.music, 0, 1, .45f); _d.room = C(_d.room, 0, 1, .6f); _d.bright = C(_d.bright, .6f, 1.4f, 1); _d.mouse = C(_d.mouse, .3f, 2, 1); _d.scale = C(_d.scale, .5f, 1, 1); _d.fov = C(_d.fov, 50, 90, 66); _d.text = C(_d.text, 1, 1.2f, 1); _d.limit = Mathf.Clamp(_d.limit, 0, Limits.Length - 1); _d.people = Mathf.Clamp(_d.people, 0, 2); _d.quality = Mathf.Clamp(_d.quality, 0, 3); _d.voice = Mathf.Clamp(_d.voice, 0, 2); _d.mic ??= ""; _d.friends = C(_d.friends, 0, 1, .8f);
             Sound.Effects = _d.effects; Sound.Music = _d.music; Sound.Room = _d.room; Stage.Mirrors = _d.mirrors; Stage.Brightness = _d.bright;
         }
         public static void Save() { _d.effects = Sound.Effects; _d.music = Sound.Music; _d.room = Sound.Room; _d.bright = Stage.Brightness; _d.mirrors = Stage.Mirrors; _d.version = 2; SaveFile.Send(Path, JsonUtility.ToJson(_d)); }
@@ -41,14 +43,14 @@ namespace Lbc
 
         // ---- the pages
 
-        private static readonly string[] Pages = { "Sound", "Picture", "Play", "Keys" }; private static int _page; private static readonly (int w, int h)[] Sizes = { (1280, 540), (1280, 720), (1600, 675), (1600, 900), (1920, 810), (1920, 1080), (2560, 1080) };
+        private static readonly string[] Pages = { "Sound", "Picture", "Play", "Keys", "Voice" }; private static int _page; private static readonly (int w, int h)[] Sizes = { (1280, 540), (1280, 720), (1600, 675), (1600, 900), (1920, 810), (1920, 1080), (2560, 1080) };
         public static void Open(string page = null) { int i = Array.FindIndex(Pages, p => p.Equals(page, StringComparison.OrdinalIgnoreCase)); if (i >= 0) _page = i; KeyPage.Open(); }
         private static string Pc(float v) => Mathf.RoundToInt(v * 100) + " %";
         /// <summary>The settings; true when closed.</summary>
         public static bool Draw(Ui ui)
         {
             ui.Navigate(); ui.Modal(); float w = _page == 3 ? 1380 : 940, h = _page == 3 ? 900 : 760, x = ui.W / 2 - w / 2, y = ui.H / 2 - h / 2; ui.Panel(x, y, w, h); ui.Center("Settings", ui.W / 2, y + 52, 44, Pal.Gold, Face.Serif); bool ask = _page == 3 && KeyPage.Asking;
-            for (int i = 0; i < 4; i++) if (ui.Button(ui.W / 2 - 370 + i * 186, y + 92, 176, 50, Pages[i], !ask, Act.None, _page == i)) { _page = i; KeyPage.Open(); } float l = x + 60, r = x + w / 2 + 20, cw = w / 2 - 80, t = y + 200;
+            for (int i = 0; i < 5; i++) if (ui.Button(ui.W / 2 - 428 + i * 172, y + 92, 162, 50, Pages[i], !ask, Act.None, _page == i)) { _page = i; KeyPage.Open(); } float l = x + 60, r = x + w / 2 + 20, cw = w / 2 - 80, t = y + 200;
             if (_page == 0) { Sound.Effects = ui.Slider(l, t, w - 120, Sound.Effects, "Sounds", Pc(Sound.Effects)); Sound.Music = ui.Slider(l, t + 90, w - 120, Sound.Music, "Music", Pc(Sound.Music)); Sound.Room = ui.Slider(l, t + 180, w - 120, Sound.Room, "Room noise", Pc(Sound.Room)); }
             else if (_page == 1)
             {
@@ -64,10 +66,11 @@ namespace Lbc
                 int tx = Choice(ui, l, t + 62, w - 120, "Size of the texts", _d.text > 1.15f ? 2 : _d.text > 1.05f ? 1 : 0, "Normal", "Bigger", "Biggest"); _d.text = 1 + tx * .1f; int tr = Choice(ui, l, t + 140, w - 120, "Trouble on the floor", Encounters.Level, "Off", "Quiet", "Normal", "Lively"); if (tr != Encounters.Level) Encounters.SetLevel(tr); int here = OwnerMode.MobHere(_d.mob), mob = Choice(ui, l, t + 218, w - 120, GameRoot.Mode is OwnerMode ? "The mob, in this house and in new games" : "The mob", here, "Full", "Light", "Quiet house"); if (mob != here) { _d.mob = mob; GuestMob.Change(Mob); OwnerMode.MobChange(Mob); }
                 float bw = (w - 120 - 24) / 3, by = t + 326; if (ui.Button(l, by, bw, 50, "Mouse up and down: " + (_d.flip ? "reversed" : "normal"))) _d.flip = !_d.flip; if (ui.Button(l + bw + 12, by, bw, 50, "Step sway: " + (Bob ? "on" : "off"))) Bob = !Bob; if (ui.Button(l + (bw + 12) * 2, by, bw, 50, "Subtitles: " + (_d.words ? "on" : "off"))) _d.words = !_d.words; if (ui.Button(l, by + 62, w - 120, 46, _d.tutorial ? "Tutorial in new houses: the game asks" : "Tutorial in new houses: never ask")) _d.tutorial = !_d.tutorial;
             }
+            else if (_page == 4) Voice.Page(ui, l, t, w - 120);
             else KeyPage.Draw(ui, x + 40, y + 160, w - 80, h - 250);
             if (ask) return false; if (_page != 3 && ui.Button(x + 40, y + h - 76, 220, 52, "Standard")) Standard(); bool done = ui.Button(ui.W / 2 - 100, y + h - 76, 200, 52, "Done", true, Act.Menu, true); if (done) Save(); return done;
         }
-        private static void Standard() { var n = new Data(); if (_page == 0) { Sound.Effects = n.effects; Sound.Music = n.music; Sound.Room = n.room; } else if (_page == 1) { Stage.Brightness = 1; _d.rate = false; _d.limit = 0; Preset(2); } else { _d.mouse = n.mouse; _d.fov = n.fov; _d.text = 1; Encounters.SetLevel(2); _d.mob = 0; _d.flip = false; _d.bob = true; _d.words = true; _d.tutorial = true; } }
+        private static void Standard() { var n = new Data(); if (_page == 0) { Sound.Effects = n.effects; Sound.Music = n.music; Sound.Room = n.room; } else if (_page == 1) { Stage.Brightness = 1; _d.rate = false; _d.limit = 0; Preset(2); } else if (_page == 4) { _d.voice = n.voice; _d.mic = n.mic; _d.friends = n.friends; } else { _d.mouse = n.mouse; _d.fov = n.fov; _d.text = 1; Encounters.SetLevel(2); _d.mob = 0; _d.flip = false; _d.bob = true; _d.words = true; _d.tutorial = true; } }
         /// <summary>A row of buttons of which one is chosen.</summary>
         public static int Choice(Ui ui, float x, float y, float w, string label, int now, params string[] names) { ui.Text(label, x, y - 2, 22, Pal.Dim); float bw = (w - (names.Length - 1) * 10) / names.Length; for (int i = 0; i < names.Length; i++) if (ui.Button(x + i * (bw + 10), y + 28, bw, 42, names[i], true, Act.None, i == now)) now = i; return now; }
         public static void Show(string page) => _page = Array.IndexOf(Pages, page);
