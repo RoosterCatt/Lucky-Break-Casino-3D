@@ -50,6 +50,23 @@ public static class Phrases
         ("give the signal", 2), ("watch my signal", 2), ("new signal", 1), ("change the code", 1), ("big player", 1), ("back counting", 3), ("we are a team", 1), ("our bankroll", 1), ("lots of tens left", 3), ("tens are due", 2), ("act like we do not know each other", 2), ("pretend you do not know me", 2),
     ];
 
+    /// <summary>Words of every day. The program that listens to speech gets them beside <see cref="Voice"/>, or it would force everything that is said into one of those phrases.</summary>
+    public static readonly IReadOnlyList<string> Ordinary = (
+        "a about account after again all alright always am and another any are ask at away back bad bar be beach beat beautiful because been beer believe " +
+        "better big bill birthday black bring buy by call called can car card cashier chair change channel cheap check chips city close club code coffee cold " +
+        "come cook cool counter county counts couple course cut dealer deck did different dinner discount do does doing dollars don't door down dress drink " +
+        "drive eat eight eighteen eleven elevator even evening every face far fast fifteen find fine first five floor food for four free friend front full fun " +
+        "funny game get girl give go going gone good got great guard guy had hand hands happy hard has hate have he hearts hello help her here him his hit home " +
+        "hope hot hotel hour house how hundred hungry i if in is it jack job just keep king kitchen know last late later leave left let let's light like little " +
+        "long look looking lost lot loud love luck lucky machine make man manager many maybe me mean meet middle minute money more mother move much music my " +
+        "name need never new next nice night nine no north nobody nothing now number of off okay old on one only open or other our out over page park party pay " +
+        "people phone place play player please pocket point poker queen quick quiet ready really red right road room roulette round run said same say second " +
+        "security see seven seventeen she ship shirt shoes shop shot should show sick side sign sit six sleep slot slow small smoke so some somebody something " +
+        "soon sorry soup spade split stand start stay stop street table take talk tall team tell ten thank that that's the their them then there they thing " +
+        "think this three ticket tie time tired to today together tomorrow tonight too town trouble try turn twenty two under until up upstairs us vacation " +
+        "very wait walk wall want was watch water way we weather well went were what when where which while white who why wife will win window wine with " +
+        "without won word work world would wrong yeah year yes yesterday you your zero").Split(' ');
+
     /// <summary>Found inside one of these, a phrase means nothing.</summary>
     private static readonly string[] Harmless =
     [
@@ -109,4 +126,13 @@ public static class Phrases
 
     /// <summary>One guest in six is the sort of person who tells somebody. Always the same ones.</summary>
     public static bool Reports(int guest) { uint x = (uint)guest * 2654435761u; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; return x % 6 == 0; }
+}
+
+/// <summary>The same phrase again within a few seconds is the same slip: said twice, or said and written.</summary>
+public sealed class SaidOnce
+{
+    public const double Seconds = 8;
+    private readonly Dictionary<string, double> _at = [];
+    /// <summary>True: this one counts. Every repeat makes the quiet time begin anew.</summary>
+    public bool New(string phrase, double now) { bool old = _at.TryGetValue(phrase, out double t) && now >= t && now - t < Seconds; _at[phrase] = now; return !old; }
 }

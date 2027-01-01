@@ -33,7 +33,7 @@ namespace Lbc
             _book ??= Mine.New(Session.Rng); _outside = Barred && !GuestMob.On; _signFor = -1; _fade = 0; _cheatT = UnityEngine.Random.Range(200f, 420f);
         }
         public static void Exit() { FrontDoor.Gone(); if (On && _slot != null) _slot.State["security"] = _book.Save(); Drop(); _book = null; _outside = false; }
-        private static void Drop() { FarStop(); EndScene(); foreach (var g in _gripes) Close(g); _gripes.Clear(); EndVisit(); _owed = false; }
+        private static void Drop() { FarStop(); EndScene(); foreach (var g in _gripes) Close(g); _gripes.Clear(); EndVisit(); _owed = _owedWords = false; }
         private static string Pick(string[] l) { var f = l.Where(x => !_used.Contains(x)).ToArray(); if (f.Length == 0) { foreach (var x in l) _used.Remove(x); f = l; } var t = f[UnityEngine.Random.Range(0, f.Length)]; _used.Add(t); return t; }
         private static float Far(Vector3 a, Vector3 b) { a.y = b.y = 0; return (a - b).magnitude; }
         // tests measure the time this thread really worked; by the clock on the wall other programs count, too
@@ -93,9 +93,12 @@ namespace Lbc
         /// <summary>The player jumped on a table. True: a guard comes for it, so the noise itself does not count as well.</summary>
         internal static bool OnTable() { if (!On) return false; bool busy = _visit != null; Saw(Offence.Table); return !busy && _visit != null; }
         internal static void Bumped() { if (On && Watched(_mode.Place)) Saw(Offence.Bumping); }
-        private static bool Come(Offence why, Crowd.Member guard)
+        /// <summary>Somebody has told what I said. A guard comes as soon as one is free.</summary>
+        internal static void Talked() { if (On && _book.Saw(Me, Offence.Report) && !Come(Offence.Report, null, true)) _owed = _owedWords = true; }
+        private static bool _words, _owedWords;
+        private static bool Come(Offence why, Crowd.Member guard, bool words = false)
         {
-            if (_visit != null || !Floor || GuestMob.Hunted || Barred) return false; guard = guard != null && Here(guard) && !guard.Held && !InCast(guard) ? guard : Guard(_mode.Place); if (guard == null) return false; Crowd.Keep(guard); _visit = new Visit { G = guard, Why = why, Speed = guard.P.Speed }; guard.P.Speed = 1.75f; _why = why; _told = false; return true;
+            if (_visit != null || !Floor || GuestMob.Hunted || Barred) return false; guard = guard != null && Here(guard) && !guard.Held && !InCast(guard) ? guard : Guard(_mode.Place); if (guard == null) return false; Crowd.Keep(guard); _visit = new Visit { G = guard, Why = why, Speed = guard.P.Speed }; guard.P.Speed = 1.75f; _why = why; _words = words; _told = false; return true;
         }
         private static void EndVisit() { var v = _visit; _visit = null; if (v != null && Here(v.G)) { v.G.P.Speed = v.Speed; if (v.G.P.Arms == Arms.Hip) v.G.P.Arms = Arms.Front; Crowd.Release(v.G, false); } }
         private static void Visiting(float dt)
@@ -127,7 +130,7 @@ namespace Lbc
         {
             var v = _book.Warn(Me, how); if (bar) GuestMob.Warned(v.Points, v.Number, v.Out); _signFor = -1; _sign = 3; Hud.Toast(v.Out ? "That was the last warning" : v.Number == 1 ? "Your first warning" : v.Number == 2 ? "Your second warning" : "Your third warning. The next one is the door", Pal.Lose, 5); Sound.Play("button_back", null, .5f); if (v.Out && !bar) ShowOut();
         }
-        internal static bool Asks(string what) => what[0] == 'n' ? Mine_.Warnings == what[1] - '1' : what == "taken" ? Mine_.Warnings < 2 && UnityEngine.Random.value < .5f : _why.ToString().ToLowerInvariant() == what;
+        internal static bool Asks(string what) => what[0] == 'n' ? Mine_.Warnings == what[1] - '1' : what == "taken" ? Mine_.Warnings < 2 && UnityEngine.Random.value < .5f : what == "words" ? _why == Offence.Report && _words : _why.ToString().ToLowerInvariant() == what;
 
         // ---- shown out: the car park, or in a quiet house a page of our own
 
@@ -158,7 +161,7 @@ namespace Lbc
         private static void Step(float dt)
         {
             if (PauseMenu.IsOpen || GuardTest.Hold) return; FrontDoor.Tick(dt); double from = Ms; Crowd.Search(1200); Lap("search", from); _book.Tick(Me, dt / 60, Floor); if (_later && _mode.At == null | _mode.At?.CanLeave == true) ShowOut(); if (_gripes.Count > 0) Gripes(dt); Visiting(dt); if (!Floor) { if (_scene != null) EndScene(); return; } Scenes(dt);
-            if ((_beat -= dt) > 0) return; _beat = .2f; if (_owed && (Barred || Come(Offence.Report, null))) _owed = false; /* a report is not forgotten because every guard had his hands full */ if (_mode.At == null && _mode.Me.Sprinting > .5f && _visit == null && Watched(_mode.Place)) Saw(Offence.Running, .2f);
+            if ((_beat -= dt) > 0) return; _beat = .2f; if (_owed && (Barred || Come(Offence.Report, null, _owedWords))) _owed = _owedWords = false; /* a report is not forgotten because every guard had his hands full */ if (_mode.At == null && _mode.Me.Sprinting > .5f && _visit == null && Watched(_mode.Place)) Saw(Offence.Running, .2f);
         }
         /// <summary>The mob has the screen (the car park, a talk): people walk on and the time for the door goes by.</summary>
         internal static void Wait(float dt) { if (!On || dt <= 0) return; try { Step(dt); } catch (Exception e) { Debug.LogError("FAILED guards: " + e); Drop(); } }

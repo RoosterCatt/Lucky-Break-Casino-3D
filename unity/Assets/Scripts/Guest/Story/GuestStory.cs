@@ -64,7 +64,7 @@ namespace Lbc
 
         private static Vector3 SpotNear(float x, float z) { var want = new Vector3(x, 0, z); var best = want; float d = 1e9f; for (float a = -2.5f; a <= 2.5f; a += .25f) for (float b = -2.5f; b <= 2.5f; b += .25f) { var q = want + new Vector3(a, 0, b); if (a * a + b * b < d && World.ZoneAt(q) != null && World.Free(q)) { d = a * a + b * b; best = q; } } return best; }
         /// <summary>Somebody of the story: stays where the story put them, also after a chat.</summary>
-        internal static bool InCast(Crowd.Member g) { for (int i = 0; i < _actors.Count; i++) if (_actors[i].M == g) return true; return false; }
+        internal static bool InCast(Crowd.Member g) { for (int i = 0; i < _actors.Count; i++) if (_actors[i].M == g) return true; return Hears(g); }
         private static bool InCrew(string id) => Tale.Crew.Any(c => c.Id == id);
         /// <summary>Contacts who are in the house tonight: three of them, others on other evenings, and always one of the kind the chapter asks for.</summary>
         private static bool Tonight(string id)

@@ -11,7 +11,7 @@ namespace Lbc
     /// <summary>Guards and friends: a friend who takes somebody's chair is reported, a guard comes to that friend, says the piece on the friend's screen and hears the answer. The host keeps the book.</summary>
     public static partial class Guards
     {
-        private sealed class FarVisit { public int Player; public Crowd.Member Victim, G; public float T, Again; public bool Asked, Down; }
+        private sealed class FarVisit { public int Player; public Crowd.Member Victim, G; public float T, Again; public bool Asked, Down, Words; }
         private static readonly List<FarVisit> _far = new List<FarVisit>(); public static int FarWarnings;
         /// <summary>Host: a friend sat down on the chair of this guest.</summary>
         private static void FarKicked(Crowd.Member g)
@@ -20,12 +20,16 @@ namespace Lbc
         }
         internal static bool FarBusy(int who) => _far.Any(v => v.Player == who && !v.Down);
         internal static void FarOnFloor(int who, int floor) { if (On) _book.OnFloor(who, FloorBook.All[floor - 1]); }
-        internal static bool FarCome(int who, Crowd.Member victim, bool down = false) { bool ok = false; if (GuestMob.At(who, out var at)) Crowd.AtFloor(at, () => ok = Come(who, victim, down)); return ok; }
-        private static bool Come(int who, Crowd.Member victim, bool down) { if (!On || !GuestMob.At(who, out var at)) return false; var guard = Guard(at); if (guard == null) return false; Crowd.Keep(guard); guard.P.Speed = 1.5f; _far.Add(new FarVisit { Player = who, Victim = victim, G = guard, Down = down }); if (victim != null) { string t = Pick(Lines4.Report); Encounters.Shout(victim.P, t, 2, 3.6f, true); GuestMob.FarSay(victim.P, t, 2, 3.6f); } return true; }
+        /// <summary>Host: somebody has told what this friend said. A guard comes as soon as one is free.</summary>
+        internal static void FarTalked(int who) { if (On && _book.Saw(who, Offence.Report)) _farOwed.Add(who); }
+        private static readonly HashSet<int> _farOwed = new HashSet<int>(); private static readonly List<int> _farOwedNow = new List<int>();
+        internal static bool FarCome(int who, Crowd.Member victim, bool down = false, bool words = false) { bool ok = false; if (GuestMob.At(who, out var at)) Crowd.AtFloor(at, () => ok = Come(who, victim, down, words)); return ok; }
+        private static bool Come(int who, Crowd.Member victim, bool down, bool words) { if (!On || !GuestMob.At(who, out var at)) return false; var guard = Guard(at); if (guard == null) return false; Crowd.Keep(guard); guard.P.Speed = 1.5f; _far.Add(new FarVisit { Player = who, Victim = victim, G = guard, Down = down, Words = words }); if (victim != null) { string t = Pick(Lines4.Report); Encounters.Shout(victim.P, t, 2, 3.6f, true); GuestMob.FarSay(victim.P, t, 2, 3.6f); } return true; }
         /// <summary>Five times a second at the host.</summary>
         internal static void FarTick(float dt, IEnumerable<int> friends, double minutes)
         {
             if (!On) return; foreach (int f in friends) _book.Tick(f, minutes, !GuestMob.Outside(f));
+            if (_farOwed.Count > 0) { _farOwedNow.Clear(); _farOwedNow.AddRange(_farOwed); foreach (int f in _farOwedNow) if (GuestMob.Outside(f) || !_far.Any(v => v.Player == f) && FarCome(f, null, false, true)) _farOwed.Remove(f); }
             for (int i = _far.Count - 1; i >= 0; i--) { var v = _far[i]; if (!Here(v.G)) { _far.RemoveAt(i); continue; } Crowd.AtFloor(v.G.P.T.position, () => FarStep(v, dt)); }
         }
         private static void FarStep(FarVisit v, float dt)
@@ -34,7 +38,7 @@ namespace Lbc
                 v.T += dt; v.Again -= dt; if (!Here(v.G) || !GuestMob.At(v.Player, out var at) || GuestMob.Outside(v.Player) || v.T > 90 || World.FloorOf(at.x) != World.FloorOf(v.G.P.T.position.x)) { FarLeave(v); _far.Remove(v); return; }
                 if (v.Down && v.Asked) { if (v.Again <= 0 && Far(v.G.P.T.position, at) > 1.6f) { v.Again = .7f; var w = at - v.G.P.T.position; Send(v.G, Crowd.Beside(at, Mathf.Atan2(-w.x, -w.z) * Mathf.Rad2Deg, 1.1f, v.G) ?? at, null); } return; }
                 if (v.Asked) { Turn(v.G.P, at); if (v.T > 25) FarAnswer(v.Player, Manner.Plain); return; } float d = Far(v.G.P.T.position, at);
-                if (d < 2.3f || d < 4.5f && v.T > 25 && !v.G.P.Moving) { /* people or stools stand between: he speaks from there */ v.G.P.Stop(); v.G.Then = null; Turn(v.G.P, at); v.G.P.Arms = Arms.Hip; v.G.P.Gesture(1); v.Asked = true; v.T = 0; if (v.Down) { v.G.P.Speed = 1.7f; string word = GuestMob.AlongWord; GuestMob.FarSay(v.G.P, word, 1, 3.2f, "The guard"); GuestMob.TellGuard(v.Player, 3, word); return; } int n = _book.Of(v.Player).Warnings; GuestMob.TellGuard(v.Player, 0, n + 1 >= _book.Of(v.Player).Most ? "That was somebody's chair again. I have run out of warnings for you." : n == 0 ? "Somebody was sitting there. You do not throw people off their chairs in this house." : "We have talked about this before. Chairs with people in them are taken."); }
+                if (d < 2.3f || d < 4.5f && v.T > 25 && !v.G.P.Moving) { /* people or stools stand between: he speaks from there */ v.G.P.Stop(); v.G.Then = null; Turn(v.G.P, at); v.G.P.Arms = Arms.Hip; v.G.P.Gesture(1); v.Asked = true; v.T = 0; if (v.Down) { v.G.P.Speed = 1.7f; string word = GuestMob.AlongWord; GuestMob.FarSay(v.G.P, word, 1, 3.2f, "The guard"); GuestMob.TellGuard(v.Player, 3, word); return; } int n = _book.Of(v.Player).Warnings; if (v.Words) GuestMob.TellGuard(v.Player, 4, n + 1 >= _book.Of(v.Player).Most ? "People still tell me what you talk about. I have run out of warnings for you." : n == 0 ? "Somebody has told me what you were talking about. We do not like that kind of talk in this house." : "We have talked before, and now I hear what you talk about. Choose another subject."); else GuestMob.TellGuard(v.Player, 0, n + 1 >= _book.Of(v.Player).Most ? "That was somebody's chair again. I have run out of warnings for you." : n == 0 ? "Somebody was sitting there. You do not throw people off their chairs in this house." : "We have talked about this before. Chairs with people in them are taken."); }
                 else if (v.Again <= 0) { v.Again = 1.4f; var w = at - v.G.P.T.position; Send(v.G, Crowd.Beside(at, Mathf.Atan2(-w.x, -w.z) * Mathf.Rad2Deg, 1.2f, v.G) ?? at, null); }
             }
         }
@@ -46,12 +50,12 @@ namespace Lbc
             GuestMob.TellGuard(player, r.Out ? 2 : 1, r.Out ? "That was the last warning. You are shown out" : r.Number == 1 ? "Your first warning" : r.Number == 2 ? "Your second warning" : "Your third warning. The next one is the door");
         }
         internal static double FarBarred(int player) => On ? _book.Of(player).Barred : 0;
-        internal static void FarStop() { foreach (var v in _far) FarLeave(v); _far.Clear(); }
+        internal static void FarStop() { foreach (var v in _far) FarLeave(v); _far.Clear(); _farOwed.Clear(); }
     }
 
     public static partial class GuestMob
     {
-        private const int WGuard = 24, TGuard = 23, TSay = 24; private static string _guard; private static float _guardT; private static double _farMinute;
+        private const int WGuard = 24, TGuard = 23, TSay = 24; private static string _guard; private static float _guardT; private static bool _guardTalk; private static double _farMinute;
         internal static bool At(int player, out Vector3 at) { at = default; if (_host == null || !_visitors.ContainsKey(player) || !_host.Where(player, out var s)) return false; at = new Vector3(s.X, 0, s.Z); return true; }
         internal static int FriendNear(Vector3 p, float reach) { int best = 0; foreach (var v in _visitors.Values) if (At(v.Id, out var at)) { at.y = p.y; float d = (at - p).magnitude; if (d < reach) { reach = d; best = v.Id; } } return best; }
         /// <summary>The house talks to this friend just now: nobody else begins anything.</summary>
@@ -70,7 +74,7 @@ namespace Lbc
         /// <summary>Friend: words of the people here, and of the guard who has come.</summary>
         private static void FarWords(int code, byte[] d)
         {
-            var r = new BinaryReader(new MemoryStream(d)); if (code == TGuard) { int kind = r.ReadByte(); string t = r.ReadString(); if (kind == 3) { FarAlong(); return; } if (kind == 0) { _guard = t; _guardT = 20; GuardAsks++; Sound.Play("button_back", null, .5f); } else { _guard = null; Hud.Toast(t, Pal.Lose, 5); if (kind == 2 && _mode?.At != null && _mode.At.CanLeave) _mode.StandUp(); /* a round is played to its end first; then the car park comes on the screen, and with it I get up */ } return; }
+            var r = new BinaryReader(new MemoryStream(d)); if (code == TGuard) { int kind = r.ReadByte(); string t = r.ReadString(); if (kind == 3) { FarAlong(); return; } if (kind == 0 || kind == 4) { _guardTalk = kind == 4; _guard = t; _guardT = 20; GuardAsks++; Sound.Play("button_back", null, .5f); } else { _guard = null; Hud.Toast(t, Pal.Lose, 5); if (kind == 2 && _mode?.At != null && _mode.At.CanLeave) _mode.StandUp(); /* a round is played to its end first; then the car park comes on the screen, and with it I get up */ } return; }
             if (code == TSay) { var at = new Vector3(r.ReadSingle(), 0, r.ReadSingle()); int temper = r.ReadByte(); float s = r.ReadSingle(); string name = r.ReadString(), text = r.ReadString(); if (Encounters.Heard2(text)) return; Overheard++; LastSaid = name + ": " + text; Encounters.FarHear(at, name, text, temper, s); }
         }
         internal static void GuardSay(Manner how) { if (_guard == null) return; _guard = null; _line?.Wish(WGuard, new[] { (byte)how }); }
@@ -78,7 +82,7 @@ namespace Lbc
         private static void FarUi(Ui ui, float dt)
         {
             if (!Remote) return; Encounters.FarDraw(ui, dt); if (_guard == null) return; if ((_guardT -= dt) < 0) { GuardSay(Manner.Plain); return; } float w = 860, x = ui.W / 2 - w / 2, y = ui.H - 404; ui.Panel(x, y, w, 206); ui.Text("The guard:", x + 24, y + 16, 25, Pal.Gold, 0, Face.Bold); ui.Paragraph(_guard, x + 24, y + 52, w - 48, 24, Pal.Cream); ui.Round(x + 20, y + 7, (w - 40) * _guardT / 20, 4, 2, Pal.Gold);
-            string[] say = { "I am sorry", "Understood", "It was my chair first" }; for (int i = 0; i < 3; i++) if (ui.Button(x + 24 + i * 274, y + 136, 262, 50, say[i], true, _mode?.At != null ? Sitting[i] : Standing[i])) GuardSay(i == 0 ? Manner.Sorry : i == 1 ? Manner.Plain : Manner.Cheeky);
+            string[] say = { "I am sorry", "Understood", _guardTalk ? "I was only joking" : "It was my chair first" }; for (int i = 0; i < 3; i++) if (ui.Button(x + 24 + i * 274, y + 136, 262, 50, say[i], true, _mode?.At != null ? Sitting[i] : Standing[i])) GuardSay(i == 0 ? Manner.Sorry : i == 1 ? Manner.Plain : Manner.Cheeky);
         }
     }
 

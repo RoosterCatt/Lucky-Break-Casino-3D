@@ -65,20 +65,20 @@ namespace Lbc
         /// <summary>Five times a second at the host, before the time goes on: who is there, where they stand, what they asked for.</summary>
         private static void Visitors()
         {
-            Attach(); if (_host == null) { if (_visitors.Count > 0) { OnlyMe(); } if (_mob.Teamwork) { _mob.Teamwork = false; _mob.Rename(Me, Session.Player.Name); } return; } var m = Mob; m.Teamwork = _visitors.Count > 0; m.WhoLooks ??= Lookers; if (m.Teamwork && My.Name != Friends.NameOf(Me)) m.Rename(Me, Friends.NameOf(Me)); /* friends know me by the name over my head */ foreach (int id in _left) if (_visitors.Remove(id)) { m.RemovePlayer(id); Note(Icon.Door, "One of your friends has gone home."); } _left.Clear();
+            Attach(); if (_host == null) { if (_visitors.Count > 0) { OnlyMe(); } if (_hearers.Count > 0) NobodyHears(); if (_mob.Teamwork) { _mob.Teamwork = false; _mob.Rename(Me, Session.Player.Name); } return; } var m = Mob; m.Teamwork = _visitors.Count > 0; m.WhoLooks ??= Lookers; m.WhoHears ??= Listeners; if (m.Teamwork && My.Name != Friends.NameOf(Me)) m.Rename(Me, Friends.NameOf(Me)); /* friends know me by the name over my head */ foreach (int id in _left) if (_visitors.Remove(id)) { m.RemovePlayer(id); Note(Icon.Door, "One of your friends has gone home."); } _left.Clear();
             var list = _host.Players; for (int i = 0; i < list.Count; i++)
             {
                 var info = list[i]; if (info.Id == Me || info.Host) continue; if (!_visitors.TryGetValue(info.Id, out var v)) _visitors[info.Id] = v = new Visitor { Id = info.Id };
                 if (v.Fresh) { if (m.Players.All(p => p.Number != v.Id)) { m.AddPlayer(v.Id, info.Name, PocketOf(v)); m.Go(v.Id, MobPlace.Floor); m.StandsOn(v.Id, 1); } v.Fresh = false; _snapNow = true; Floors.FarAgain(v.Id); }
                 v.Allowance = Mathf.Min(12, v.Allowance + 12 * Beat); if (info.Away) continue; if (m.Player(v.Id).Place == MobPlace.Floor && _host.Where(v.Id, out var at)) { var pos = new Vector3(at.X, 0, at.Z); int near = 0; foreach (var p in Person.All) if (p.Go != null) { var q = p.T.position - pos; if (q.x * q.x + q.z * q.z < 9) near++; } v.Crowd = Mathf.Lerp(v.Crowd, Mathf.Clamp01((near - 1) / 9f), .3f); m.Move(v.Id, at.X, at.Z, Mathf.Clamp01(Light(World.ZoneAt(pos)?.id)), v.Crowd); }
-                while (v.Acts.Count > 0 && v.Allowance >= 1) { v.Allowance--; var (n, act) = v.Acts.Dequeue(); Reply r = Reply.No(""); try { r = May(v, act) ? Do(g => g.Perform(v.Id, act, BestAt(act))) : r; } catch (Exception e) { Debug.LogError("FAILED act of a friend: " + act.Split('\u001f')[0] + ", " + e); } if (r.Ok) ActsDone++; else ActsRefused++; if (GameRoot.Testing) Debug.Log($"ACT of {v.Id}: {act.Replace('\u001f', ' ')} -> {r.Ok} {r.Message}"); Answer(v.Id, n, r); _snapNow = true; }
+                while (v.Acts.Count > 0 && v.Allowance >= 1) { v.Allowance--; var (n, act) = v.Acts.Dequeue(); Reply r = Reply.No(""); try { r = May(v, act) ? Do(g => g.Perform(v.Id, act, BestAt(act))) : r; } catch (Exception e) { Debug.LogError("FAILED act of a friend: " + act.Split('\u001f')[0] + ", " + e); } if (r.Ok) ActsDone++; else ActsRefused++; if (GameRoot.Testing) Debug.Log($"ACT of {v.Id}: {act.Replace('\u001f', ' ')} -> {r.Ok} {r.Message}"); Answer(v.Id, n, r.Ok && act.StartsWith("Said") ? Reply.Yes() : r); /* who has heard it is shown in its own way */ _snapNow = true; }
             }
-            FarGuards();
+            Hearers(); FarGuards();
         }
         /// <summary>What the rules cannot know: how far away the friend really stands.</summary>
         private static bool May(Visitor v, string act)
         {
-            var f = act.Split('\u001f'); if (f[0] is "JoinPot" or "LeavePot" or "Said" or "TalkOut" or "WalkedOff") return false; /* the shared money has its own way (TeamPot); words are not wired yet */ if (!_host.Where(v.Id, out var at)) return false; if (f[0] == "Go" && f.Length > 1 && f[1] == "Floor" && Lbc.Guards.FarBarred(v.Id) > 0) { TellGuard(v.Id, 1, "They have shown you out. Wait a little"); return false; } if (f[0] == "Bribe") { var w = f.Length > 1 && int.TryParse(f[1], out int id) ? Of(id) : null; return w?.P?.Go != null && new Vector2(w.P.T.position.x - at.X, w.P.T.position.z - at.Z).sqrMagnitude < 25; }
+            var f = act.Split('\u001f'); if (f[0] is "JoinPot" or "LeavePot") return false; /* the shared money has its own way (TeamPot) */ if (f[0] == "WalkedOff") return WalkedFar(v.Id); if (!_host.Where(v.Id, out var at)) return false; if (f[0] == "Go" && f.Length > 1 && f[1] == "Floor" && Lbc.Guards.FarBarred(v.Id) > 0) { TellGuard(v.Id, 1, "They have shown you out. Wait a little"); return false; } if (f[0] == "Bribe") { var w = f.Length > 1 && int.TryParse(f[1], out int id) ? Of(id) : null; return w?.P?.Go != null && new Vector2(w.P.T.position.x - at.X, w.P.T.position.z - at.Z).sqrMagnitude < 25; }
             if (f[0] == "Met" && f.Length > 1) { var who = FigureOf(f[1]); return who == null || new Vector2(who.M.P.T.position.x - at.X, who.M.P.T.position.z - at.Z).sqrMagnitude < 36; } return true;
         }
         private static decimal BestAt(string act) { var f = act.Split('\u001f'); if (f[0] == "Round" && f.Length > 1) foreach (var s in GameRoot.Stations) if (s.Plot.id == f[1]) { decimal most = Floors.BetLimit(s); return most > 0 ? most : 1_000_000; } return 1_000_000; }
@@ -116,7 +116,7 @@ namespace Lbc
                 var (n, change, boot) = Dues.Read(d); if (n <= _gotMoney) { _confirm = _gotMoney; return; } _gotMoney = _confirm = n; if (_slot != null) { if (boot > 0) _slot.State[AwayBoot] = boot.ToString(System.Globalization.CultureInfo.InvariantCulture); else _slot.State.Remove(AwayBoot); } BookFar(change); Session.Save();
             }
             else if (code == TState) { if (d.Length < 1) return; _parts.Write(d, 1, d.Length - 1); if (_parts.Length > Casino.Net.Mirror.Most) { _parts.SetLength(0); return; } if (d[0] == 0) { _news2.Enqueue(_parts.ToArray()); _parts.SetLength(0); } }
-            else if (code == TGuard || code == TSay) { try { FarWords(code, d); } catch (Exception e) { Debug.LogWarning("Strange words from the host: " + e.Message); } }
+            else if (code == THeard) FarHeard(d); else if (code == TGuard || code == TSay) { try { FarWords(code, d); } catch (Exception e) { Debug.LogWarning("Strange words from the host: " + e.Message); } }
             else if (code == TReply && d.Length >= 5) { int n = BitConverter.ToInt32(d, 0); if (n == _actNo) SlowestAct = Mathf.Max(SlowestAct, Time.unscaledTime - _actAt); string t = Encoding.UTF8.GetString(d, 5, d.Length - 5); if (t.Length > 0) { LastReply = t; Hud.Toast(t, d[4] == 1 ? Pal.Cream : Pal.Gold, 5); } }
         }
         private const string AwayShort = "away_short";
@@ -162,6 +162,6 @@ namespace Lbc
         }
         /// <summary>The visit is over, in whatever way: what lay in the car boot over there comes home. Also at the next start, when the computer went off in the middle.</summary>
         private static void BootHome() { if (_slot == null || !_slot.State.TryGetValue(AwayBoot, out var s)) return; _slot.State.Remove(AwayBoot); if (decimal.TryParse(s, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var m) && m > 0) { BookFar(m); Hud.Toast("What was in the car came home with you: " + Session.Money(m), Pal.Gold, 5); } Session.Save(); }
-        private static void FarEnd() { if (_line != null) { _line.Told -= Told; _line = null; } _have = null; _making = null; _guard = null; _actors.Clear(); _mob = null; /* before anything is saved: the host's story must not get into my own save */ BootHome(); }
+        private static void FarEnd() { if (_line != null) { _line.Told -= Told; _line = null; } _have = null; _making = null; _guard = null; NobodyHears(); _actors.Clear(); _mob = null; /* before anything is saved: the host's story must not get into my own save */ BootHome(); }
     }
 }

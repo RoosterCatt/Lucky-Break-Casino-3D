@@ -110,6 +110,20 @@ public class TeamTests
     public void Suspicious_sentences_are_found(string s, int serious) => Assert.Equal(serious, Phrases.Check(s));
 
     [Fact]
+    public void The_same_slip_counts_once()
+    {
+        var s = new SaidOnce(); Assert.True(s.New("hot shoe", 10)); Assert.False(s.New("hot shoe", 12)); Assert.True(s.New("true count", 12)); Assert.False(s.New("hot shoe", 19)); Assert.True(s.New("hot shoe", 27.5)); Assert.True(s.New("hot shoe", 3));
+    }
+
+    [Fact]
+    public void Ordinary_words_say_nothing_by_themselves()
+    {
+        Assert.True(Phrases.Ordinary.Count > 300); Assert.Equal(Phrases.Ordinary.Count, Phrases.Ordinary.Distinct().Count());
+        foreach (string w in Phrases.Ordinary) { Assert.Matches("^[a-z']+$", w); Assert.Equal(0, Phrases.Check(w)); }
+        foreach (var (p, n) in Phrases.Voice) Assert.True(Phrases.Check("hey " + p + " you know") >= n, p);
+    }
+
+    [Fact]
     public void The_pot_moves_pockets_and_leaves_no_money_behind()
     {
         var g = Two(); Assert.True(g.SharePot(true, false).Ok); g.JoinPot(1, 600); g.JoinPot(2, 200); Assert.False(g.JoinPot(1, 500).Ok); Assert.Equal(400, g.Player(1).Pocket);

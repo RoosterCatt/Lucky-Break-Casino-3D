@@ -31,6 +31,7 @@ namespace Lbc
 start:
   *turn A
   *arms A hip
+  ? sec:words -> words
   ? sec:report -> report
   ? sec:running -> running
   ? sec:table -> table
@@ -39,6 +40,9 @@ start:
   -> walkedoff
 report:
   A: Somebody tells me you threw them off their chair. / We have a complaint about you. It is about a chair, and it is loud. / A guest says you took a seat with the guest still on it. / I have just heard a long story about you and a machine. / You removed a customer. That is normally my job.
+  -> count
+words:
+  A: Somebody has told me what you were talking about. / We have a complaint about your conversation. It is a short one, and I did not like it. / There is one thing nobody talks about in here. You have found it. / The walls have ears in this house. So do my colleagues.
   -> count
 running:
   A: We walk in this house. Running makes people check their pockets. / What is the hurry? The money is not going anywhere. Ours, I mean. / No running. The carpet is old and so are the guests. / People who run in a casino make me curious. You do not want me curious.

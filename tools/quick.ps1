@@ -35,6 +35,7 @@ if (-not (Test-Path "$game\stamp.txt") -or [IO.File]::ReadAllText("$game\stamp.t
 }
 Copy-Item "$mine\bin\Assembly-CSharp.dll" "$game\LuckyBreakCasino3D_Data\Managed\Assembly-CSharp.dll" -Force
 Copy-Item "$root\unity\Assets\Plugins\Rules\*.dll" "$game\LuckyBreakCasino3D_Data\Managed\" -Force
+if ($env:LBC_NOWORDS) { foreach ($d in "Plugins\x86_64\lib*vosk.dll", "StreamingAssets\words") { Remove-Item "$game\LuckyBreakCasino3D_Data\$d" -Recurse -Force -Confirm:$false -ErrorAction SilentlyContinue } } else { & "$PSScriptRoot\words.ps1" -Into $game } # a test without the files that listen to words
 $log = "$mine\run.log"; $a = "-batchmode -silent-crashes -logFile `"$log`" -seed $Seed -w $W -h $H $($env:LBC_ARGS)"
 if ($Plots) { $a += " -only $Plots" }
 if ($World) { $a += " -world `"$((Resolve-Path -LiteralPath $World).Path)`"" }

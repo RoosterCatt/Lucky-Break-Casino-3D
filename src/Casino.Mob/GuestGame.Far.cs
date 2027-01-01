@@ -58,7 +58,7 @@ public sealed partial class GuestGame
         List<string> L(int i) { var l = new List<string>(); if (i < f.Length && f[i].Length > 0) foreach (var x in f[i].Split(Each)) { if (l.Count >= 24 || x.Length > 40) throw new FormatException(); l.Add(x); } return l; }
         double? Maybe(int i) => S(i) == "" ? null : D(i, -100, 100);
         var me = Player(player); const decimal rich = 1_000_000_000_000m;
-        if (!Teamwork && (f[0] is "JoinPot" or "LeavePot" or "Signal" or "NewCode" or "Said" or "TalkOut" or "WalkedOff")) return no; // nothing of it is wired yet
+        if (!Teamwork && (f[0] is "JoinPot" or "LeavePot" or "Signal" or "NewCode" or "Said" or "TalkOut" or "WalkedOff")) return no; // without friends in the story there is none of it
         try
         {
             switch (f[0])

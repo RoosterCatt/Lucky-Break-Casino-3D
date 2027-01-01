@@ -73,7 +73,7 @@ namespace Lbc
             var me = Friends.Me; if (me == null) return; bool first = _known.Count == 0; foreach (var p in me.Players) if (!_known.ContainsKey(p.Id)) { _known[p.Id] = p.Name; if (!first && p.Id != me.Id) Add(new Said { Name = p.Name, Text = "walks in", At = Time.unscaledTime }); }
             _left.Clear(); foreach (var k in _known.Keys) { bool there = false; foreach (var p in me.Players) there |= p.Id == k; if (!there) _left.Add(k); } foreach (int k in _left) { Add(new Said { Name = _known[k], Text = "has left", At = Time.unscaledTime }); _known.Remove(k); }
         }
-        public static void Say(string text) => Friends.Me?.Chat(text);
+        public static void Say(string text) { Friends.Me?.Chat(text); GuestMob.Spoken(text); }
         public static void Gesture(int i) { var m = Moves[i]; Actors.Do(m.hand, m.mood, m.time); }
 
         public static double Cost;

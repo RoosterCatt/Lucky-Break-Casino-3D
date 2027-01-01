@@ -24,6 +24,11 @@
 /unity/Assets/Resources/*
 !/unity/Assets/Resources/fonts/
 !/unity/Assets/Resources/fonts.meta
+# The libraries and the model that listen to words: too big, tools\words.ps1 brings them. The game builds without them.
+/unity/Assets/Plugins/x86_64/
+/unity/Assets/Plugins/x86_64.meta
+/unity/Assets/StreamingAssets/
+/unity/Assets/StreamingAssets.meta
 
 # Tools: only what builds, tests and packs.
 /tools/*
@@ -36,6 +41,7 @@
 !/tools/rules.ps1
 !/tools/rules_shared.ps1
 !/tools/unity.ps1
+!/tools/words.ps1
 
 # Build output, never.
 bin/

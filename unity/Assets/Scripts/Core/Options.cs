@@ -9,13 +9,14 @@ namespace Lbc
     /// <summary>Settings of the player and their pages: Sound, Picture, Play, Keys. Everything works at once and is kept in Saves\options.json.</summary>
     public static class Options
     {
-        [Serializable] private class Data { public float effects = .8f, music = .45f, room = .6f, bright = 1, mouse = 1, scale = 1, fov = 66, text = 1; public bool mirrors = true, bob = true, smooth = true, shadows = true, rate, flip, words = true, tutorial = true; public int voice = 1; public string mic = ""; public float friends = .8f; public int quality = 2, people = 2, limit = 0, mob = 0, width = 1600, height = 675; public int version = 2; }
+        [Serializable] private class Data { public float effects = .8f, music = .45f, room = .6f, bright = 1, mouse = 1, scale = 1, fov = 66, text = 1; public bool mirrors = true, bob = true, smooth = true, shadows = true, rate, flip, words = true, tutorial = true; public int voice = 1; public bool listen = true; public string mic = ""; public float friends = .8f; public int quality = 2, people = 2, limit = 0, mob = 0, width = 1600, height = 675; public int version = 2; }
         private static Data _d = new Data(); private static string Path => System.IO.Path.Combine(Session.Folder, "options.json");
         public static float Mouse { get => _d.mouse; set => _d.mouse = value; } public static bool Bob { get => _d.bob; set => _d.bob = value; } public static bool FlipMouse => _d.flip;
         /// <summary>Field of view while walking, 50 to 90.</summary>
         public static float View => _d.fov; public static float TextSize => _d.text; public static bool ShowRate => _d.rate;
         /// <summary>My voice for friends: 0 off, 1 hold a key, 2 always on. The microphone by name, "" = the standard one. Loudness of friends.</summary>
-        public static int VoiceMode { get => _d.voice; set => _d.voice = value; } public static string VoiceMic { get => _d.mic; set => _d.mic = value; } public static float VoiceFriends { get => _d.friends; set => _d.friends = value; }
+        public static int VoiceMode { get => _d.voice; set => _d.voice = value; } /// <summary>The house may listen to what I say; off: only to what I write.</summary>
+        public static bool VoiceWords { get => _d.listen; set => _d.listen = value; } public static string VoiceMic { get => _d.mic; set => _d.mic = value; } public static float VoiceFriends { get => _d.friends; set => _d.friends = value; }
         /// <summary>Lines of what people say on the screen.</summary>
         public static bool Subtitles => _d.words; /// <summary>A new house asks whether the owner wants the tutorial.</summary>
         public static bool AskTutorial { get => _d.tutorial; set => _d.tutorial = value; }
@@ -70,7 +71,7 @@ namespace Lbc
             else KeyPage.Draw(ui, x + 40, y + 160, w - 80, h - 250);
             if (ask) return false; if (_page != 3 && ui.Button(x + 40, y + h - 76, 220, 52, "Standard")) Standard(); bool done = ui.Button(ui.W / 2 - 100, y + h - 76, 200, 52, "Done", true, Act.Menu, true); if (done) Save(); return done;
         }
-        private static void Standard() { var n = new Data(); if (_page == 0) { Sound.Effects = n.effects; Sound.Music = n.music; Sound.Room = n.room; } else if (_page == 1) { Stage.Brightness = 1; _d.rate = false; _d.limit = 0; Preset(2); } else if (_page == 4) { _d.voice = n.voice; _d.mic = n.mic; _d.friends = n.friends; } else { _d.mouse = n.mouse; _d.fov = n.fov; _d.text = 1; Encounters.SetLevel(2); _d.mob = 0; _d.flip = false; _d.bob = true; _d.words = true; _d.tutorial = true; } }
+        private static void Standard() { var n = new Data(); if (_page == 0) { Sound.Effects = n.effects; Sound.Music = n.music; Sound.Room = n.room; } else if (_page == 1) { Stage.Brightness = 1; _d.rate = false; _d.limit = 0; Preset(2); } else if (_page == 4) { _d.voice = n.voice; _d.listen = n.listen; _d.mic = n.mic; _d.friends = n.friends; } else { _d.mouse = n.mouse; _d.fov = n.fov; _d.text = 1; Encounters.SetLevel(2); _d.mob = 0; _d.flip = false; _d.bob = true; _d.words = true; _d.tutorial = true; } }
         /// <summary>A row of buttons of which one is chosen.</summary>
         public static int Choice(Ui ui, float x, float y, float w, string label, int now, params string[] names) { ui.Text(label, x, y - 2, 22, Pal.Dim); float bw = (w - (names.Length - 1) * 10) / names.Length; for (int i = 0; i < names.Length; i++) if (ui.Button(x + i * (bw + 10), y + 28, bw, 42, names[i], true, Act.None, i == now)) now = i; return now; }
         public static void Show(string page) => _page = Array.IndexOf(Pages, page);

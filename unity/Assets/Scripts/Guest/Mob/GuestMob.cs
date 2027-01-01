@@ -63,7 +63,7 @@ namespace Lbc
         public static void Change(string how) { if (Session.Slot == null || !(GameRoot.Mode is GuestMode)) return; if (Remote) { Hud.Toast("The host decides about the house", Pal.Gold); return; } Session.Slot.Mob = how; if (On) { Pack(true); Session.Slot.State["mob"] = _text; } Stop(); Begin(); Session.Save(); }
         public static void Exit() { Stop(); _mode = null; }
         /// <summary>keep: write the state down first. Not after an older save was loaded: its own state is already there, and the money in the car would come twice.</summary>
-        private static void Stop(bool keep = true) { if (_line != null) { StoryEnd(); FarEnd(); _must = false; Unwatch(); Free(); _mob = null; Limit = decimal.MaxValue; _shuffle = null; return; } if (_mob == null) return; Mob.Stand(Me); if (keep) { Pack(true); if (_slot != null) _slot.State["mob"] = _text; } _must = false; StoryEnd(); Unwatch(); Free(); _mob = null; Limit = decimal.MaxValue; _shuffle = null; }
+        private static void Stop(bool keep = true) { if (_line != null) { StoryEnd(); FarEnd(); _must = false; Unwatch(); Free(); _mob = null; Limit = decimal.MaxValue; _shuffle = null; return; } if (_mob == null) return; Mob.Stand(Me); if (keep) { Pack(true); if (_slot != null) _slot.State["mob"] = _text; } _must = false; NobodyHears(); StoryEnd(); Unwatch(); Free(); _mob = null; Limit = decimal.MaxValue; _shuffle = null; }
 
         // ---- saving: the text is written beside the game, a few times a minute; what moved money into the boot is written at once
 
@@ -118,7 +118,7 @@ namespace Lbc
             if (_mob.Dark) ui.Rect(0, 0, ui.W, ui.H, new Color(0, 0, .02f, .9f)); bool mine = !busy && Screen(); if (mine && _mode.At != null) _mode.StandUp(); if (mine) { if (!_held) { _held = true; Hud.Quiet(); Free(true); } Hud.ShowMoney = !WholePage; string page = GameRoot.Testing ? "page " + TestPage : ""; Pages(ui, dt); MobClock.Lap(page); if (!On) { MobClock.Leave(); return true; } /* a button switched the mob off or left the casino */ if (!WholePage) Bar(ui, dt); MobClock.Lap("bar"); } else if (_held) { _held = false; _asked = ""; if (_mode.At == null) Free(false); } MobClock.Lap("rest"); MobClock.Leave(); return mine;
         }
         /// <summary>After the mode: the small bar, orders to answer, ways out.</summary>
-        public static void After(Ui ui, float dt) { if (On && GameRoot.FreeCam == null) { MobClock.Enter(); FarUi(ui, dt); Bar(ui, dt); MobClock.Lap("bar"); Down(ui, dt); MobClock.Lap("down"); if (_guard == null && (_down == null || _down.At < 1)) Floor(ui, dt); MobClock.Lap("floor"); } }
+        public static void After(Ui ui, float dt) { if (On && GameRoot.FreeCam == null) { MobClock.Enter(); FarUi(ui, dt); Bar(ui, dt); MobClock.Lap("bar"); Down(ui, dt); MobClock.Lap("down"); if (!WhisperUi(ui, dt) && _guard == null && (_down == null || _down.At < 1)) Floor(ui, dt); MobClock.Lap("floor"); } }
         private static void Free(bool mouse = false) { if (GameRoot.Testing) return; Cursor.lockState = mouse ? CursorLockMode.None : CursorLockMode.Locked; Cursor.visible = mouse; }
 
         internal static int Errors; private static void Broke(Exception e) { Errors++; Debug.LogError("FAILED mob: " + e); }

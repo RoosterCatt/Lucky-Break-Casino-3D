@@ -14,14 +14,15 @@ namespace Lbc
     public static class Voice
     {
         /// <summary>For the part that listens to words: my own 16 kHz samples and how many of them, on a helper thread, only while I speak. The array is used again afterwards.</summary>
-        public static event Action<short[], int> Heard;
+        public static event Action<short[], int> Heard; /// <summary>On the same thread: nothing more has come for a moment, I have stopped speaking.</summary>
+        public static event Action Paused;
         public const float Clear = 2, Gone = 12, TailHold = 3;
 
         // ---- begin and end
 
         private static NetClient _me; private static GameObject _go; private static AudioSource _out; private static float _slow, _wall;
         public static void Begin(NetClient me) { End(); _me = me; me.Voiced += Came; _slow = _wall = 0; _said = _bad = false; _retry = 0; _sentAt = -9; }
-        public static void End() { CloseMic(); _me = null; _ears = new Ear[0]; if (_go != null) UnityEngine.Object.Destroy(_go); _go = null; _out = null; Level = 0; }
+        public static void End() { CloseMic(); Words.Stop(); _me = null; _ears = new Ear[0]; if (_go != null) UnityEngine.Object.Destroy(_go); _go = null; _out = null; Level = 0; }
 
         // ---- my mouth
 
@@ -84,7 +85,7 @@ namespace Lbc
             if (_there == null) { for (int i = 0; i < _ring.Length; i++) _ring[i] = new short[VoiceCodec.Samples]; _there = new AutoResetEvent(false); new Thread(Listen) { IsBackground = true, Name = "Voice listener", Priority = System.Threading.ThreadPriority.BelowNormal }.Start(); }
             if (_put - Volatile.Read(ref _took) >= _ring.Length) return; /* the listener is too slow: it misses a piece */ Buffer.BlockCopy(pcm, 0, _ring[_put % _ring.Length], 0, pcm.Length * 2); Volatile.Write(ref _put, _put + 1); _there.Set();
         }
-        private static void Listen() { while (true) { _there.WaitOne(); while (_took < Volatile.Read(ref _put)) { try { Heard?.Invoke(_ring[_took % _ring.Length], VoiceCodec.Samples); } catch (Exception e) { Debug.LogWarning("Voice listener: " + e.Message); } Volatile.Write(ref _took, _took + 1); } } }
+        private static void Listen() { bool spoke = false; while (true) { if (!_there.WaitOne(spoke ? 360 : -1)) { spoke = false; try { Paused?.Invoke(); } catch (Exception e) { Debug.LogWarning("Voice listener: " + e.Message); } continue; } spoke = true; while (_took < Volatile.Read(ref _put)) { try { Heard?.Invoke(_ring[_took % _ring.Length], VoiceCodec.Samples); } catch (Exception e) { Debug.LogWarning("Voice listener: " + e.Message); } Volatile.Write(ref _took, _took + 1); } } }
 
         // ---- my ears
 
@@ -122,7 +123,7 @@ namespace Lbc
         public static void Tick(float dt)
         {
             if (_me == null) return; long mem = 0; if (GameRoot.Testing) { _watch.Restart(); mem = GC.GetTotalMemory(false); }
-            bool look = (_wall -= dt) < 0; if (look) { _wall = .25f; if (Friends.Host != null) Rooms(); } if ((_slow -= dt) < 0) { _slow = 1; Tidy(); } Mouth(); foreach (var e in _ears) if (Time.unscaledTime - e.At < 1) Place(e, look);
+            bool look = (_wall -= dt) < 0; if (look) { _wall = .25f; if (Friends.Host != null) Rooms(); } if ((_slow -= dt) < 0) { _slow = 1; Tidy(); } Mouth(); Words.Tick(dt, Company()); foreach (var e in _ears) if (Time.unscaledTime - e.At < 1) Place(e, look);
             if (GameRoot.Testing) { long m = GC.GetTotalMemory(false) - mem; if (m > 0) Garbage += m; double ms = _watch.Elapsed.TotalMilliseconds; Cost += ms; CostWorst = Math.Max(CostWorst, ms); Frames++; Pull(); }
         }
         private static void Tidy()
@@ -170,7 +171,8 @@ namespace Lbc
             int m = Options.Choice(ui, x, y - 30, w, "My voice, for friends near me in the same house", Options.VoiceMode, "Off", "Hold a key (" + (Keys.Name(Act.Speak) == "" ? "none" : Keys.Name(Act.Speak)) + ")", "Always on"); if (m != Options.VoiceMode) Options.VoiceMode = m;
             var all = Devices(); int now = Array.IndexOf(all, Options.VoiceMic); string name = all.Length == 0 ? "No microphone found" : now < 0 ? "The one Windows uses" : all[now]; if (!Keys.Windows && all.Length > 0 && now < 0) name = "The standard one"; ui.Text("Microphone", x, y + 62, 22, Pal.Dim); if (ui.Button(x, y + 92, 54, 46, "<", all.Length > 0)) now = now < 0 ? all.Length - 1 : now - 1; ui.Center(name, x + w / 2, y + 115, 24, Pal.Cream, Face.Bold, w - 140); if (ui.Button(x + w - 54, y + 92, 54, 46, ">", all.Length > 0)) now = now + 1 >= all.Length ? -1 : now + 1; if (all.Length > 0) Options.VoiceMic = now < 0 ? "" : all[now];
             ui.Text("How loud I am", x, y + 160, 22, Pal.Dim); ui.Text(MicOpen ? Sending ? "goes to your friends" : "the microphone is open" : Options.VoiceMode == 0 ? "off" : "opens when a friend is in the house", x + w, y + 160, 20, Sending ? Pal.Win : Pal.Dim, 1); ui.Bar(x, y + 192, w, 16, Mathf.Clamp01(Mathf.Sqrt(Level) * 1.6f), Sending ? Pal.Win : Pal.Gold);
-            Options.VoiceFriends = ui.Slider(x, y + 270, w, Options.VoiceFriends, "Voices of friends", Mathf.RoundToInt(Options.VoiceFriends * 100) + " %"); ui.Paragraph("You hear a friend up to 12 m away. Each friend's own volume: in the pause menu. Nothing is recorded.", x, y + 312, w, 21, Pal.Dim);
+            Options.VoiceFriends = ui.Slider(x, y + 270, w, Options.VoiceFriends, "Voices of friends", Mathf.RoundToInt(Options.VoiceFriends * 100) + " %"); ui.Paragraph("You hear a friend up to 12 m away. Nothing is recorded.", x, y + 312, w, 21, Pal.Dim);
+            int l = Options.Choice(ui, x, y + 344, w, "The house listens to my words", Options.VoiceWords ? 0 : 1, "On", "Off"); Options.VoiceWords = l == 0; ui.Paragraph(l == 1 ? "Off: only what you write in the chat counts, not what you say." : Words.Broken ? "The files for this are missing: only what you write in the chat counts." : "Talk of counting or cheating can be reported. Your words stay on this computer.", x, y + 420, w, 21, l == 1 || Words.Broken ? Pal.Gold : Pal.Dim);
         }
         /// <summary>Volume and mute of one friend, on the list in the pause menu. right = the right edge.</summary>
         internal static void Row(Ui ui, string name, float right, float y)

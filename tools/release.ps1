@@ -9,6 +9,7 @@ $new = "$root\artifacts\play_new"; if (Test-Path $new) { Remove-Item -LiteralPat
 Copy-Item $base $new -Recurse; Get-ChildItem $new -Directory -Filter '*DoNotShip*' | Remove-Item -Recurse -Force -Confirm:$false
 Copy-Item "$root\artifacts\quick\release\bin\Assembly-CSharp.dll" "$new\LuckyBreakCasino3D_Data\Managed\" -Force
 Copy-Item "$root\unity\Assets\Plugins\Rules\*.dll" "$new\LuckyBreakCasino3D_Data\Managed\" -Force
+& "$PSScriptRoot\words.ps1" -Into $new # the files that listen to words; a base build may be older than they are
 $classic = "$(Split-Path $root)\Casino\src\Casino.App\bin\Release\net10.0-windows\win-x64\publish\LuckyBreakCasino.exe"
 if (-not (Test-Path $classic)) { throw "2D game not found: $classic" }; [IO.File]::WriteAllText("$new\classic.txt", $classic)
 if ($Prepare) { "PREPARED $new"; exit 0 }
